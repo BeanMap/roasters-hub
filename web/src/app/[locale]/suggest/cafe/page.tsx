@@ -1,5 +1,7 @@
-import { redirect } from "next/navigation";
+import { permanentRedirect } from "next/navigation";
+import { localePath } from "@/lib/seo";
 
-export default function SuggestCafePage() {
-  redirect("/register/cafe");
+export default async function SuggestPage({ params }: { params: Promise<{ locale: string }> }) {
+  const { locale } = await params;
+  permanentRedirect(localePath(locale, "/register/cafe"));
 }

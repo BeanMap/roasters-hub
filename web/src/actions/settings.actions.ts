@@ -1,6 +1,6 @@
 "use server";
 
-import { revalidatePath } from "next/cache";
+import { revalidateLocalized } from "@/lib/revalidate-localized";
 import { db } from "@/lib/db";
 import { requireAdmin } from "@/lib/auth";
 import { type ActionResult } from "@/types/actions";
@@ -35,7 +35,7 @@ export async function updateAppSettings(
       },
     });
 
-    revalidatePath("/admin/settings");
+    revalidateLocalized("/admin/settings");
 
     return { success: true, data: undefined };
   } catch (error) {

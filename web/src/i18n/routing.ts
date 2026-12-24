@@ -1,27 +1,18 @@
 import { defineRouting } from "next-intl/routing";
 
+/**
+ * One locale scheme for every host: Polish without a prefix, /en and /de with one.
+ *
+ * There used to be a per-domain setup (beanmap.cafe, beanmap.de …). Those
+ * domains are not live, so German visitors of beanmap.pl were redirected to a
+ * dead host, and pages rendered once (ISR) could not know which domain — and so
+ * which prefix — they would be served from. Point extra domains at this
+ * scheme with a redirect (beanmap.de → beanmap.pl/de).
+ */
 export const routing = defineRouting({
-  locales: ["en", "pl", "de"],
-  defaultLocale: "en",
+  locales: ["pl", "en", "de"],
+  defaultLocale: "pl",
   localePrefix: "as-needed",
-  domains: [
-    { domain: "beanmap.pl", defaultLocale: "pl", locales: ["pl", "en"] },
-    { domain: "www.beanmap.pl", defaultLocale: "pl", locales: ["pl", "en"] },
-    {
-      domain: "beanmap.cafe",
-      defaultLocale: "en",
-      locales: ["en", "pl", "de"],
-    },
-    { domain: "beanmap.de", defaultLocale: "de", locales: ["de", "en"] },
-    {
-      domain: "localhost",
-      defaultLocale: "en",
-      locales: ["en", "pl", "de"],
-    },
-    {
-      domain: "beanmap-web.vercel.app",
-      defaultLocale: "en",
-      locales: ["en", "pl", "de"],
-    },
-  ],
+  // hreflang comes from page metadata (lib/seo.ts); a second set of Link headers would conflict.
+  alternateLinks: false,
 });

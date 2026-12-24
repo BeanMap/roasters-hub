@@ -38,7 +38,6 @@ export const metadata: Metadata = {
   ],
   openGraph: {
     type: "website",
-    locale: "en_US",
     siteName: "Bean Map",
     title: "Bean Map — Discover Specialty Coffee Roasters",
     description:

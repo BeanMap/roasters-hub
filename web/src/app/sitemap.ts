@@ -1,15 +1,13 @@
 import { cityUrlSlug } from "@/lib/catalog";
 import type { MetadataRoute } from "next";
 import { db } from "@/lib/db";
+import { buildCanonical } from "@/lib/seo";
+import { routing } from "@/i18n/routing";
 
-const BASE_URL = process.env.NEXT_PUBLIC_APP_URL || "https://beanmap.pl";
-const LOCALES = ["pl", "en", "de"];
-const DEFAULT_LOCALE = "pl";
+const LOCALES = routing.locales;
+const localeUrl = (path: string, locale: string) => buildCanonical(locale, path);
 
-function localeUrl(path: string, locale: string): string {
-  const prefix = locale === DEFAULT_LOCALE ? "" : `/${locale}`;
-  return `${BASE_URL}${prefix}${path}`;
-}
+export const revalidate = 3600;
 
 export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
   const [roasters, cafes, roasterCountries, cafeCountries] = await Promise.all([
@@ -42,8 +40,6 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
     { path: "/map", priority: 0.8, changeFreq: "weekly" as const },
     { path: "/register", priority: 0.7, changeFreq: "monthly" as const },
     { path: "/register/cafe", priority: 0.7, changeFreq: "monthly" as const },
-    { path: "/suggest/roastery", priority: 0.6, changeFreq: "monthly" as const },
-    { path: "/suggest/cafe", priority: 0.6, changeFreq: "monthly" as const },
   ];
 
   const entries: MetadataRoute.Sitemap = [];
@@ -96,10 +92,11 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
     }
   }
 
+  const cafeCountryCodes = [...new Set(cafeCountries.map((row) => row.countryCode))];
   for (const locale of LOCALES) {
-    for (const row of cafeCountries) {
+    for (const code of cafeCountryCodes) {
       entries.push({
-        url: localeUrl(`/cafes/country/${row.countryCode}`, locale),
+        url: localeUrl(`/cafes/country/${code}`, locale),
         lastModified: new Date(),
         changeFrequency: "weekly" as const,
         priority: 0.7,

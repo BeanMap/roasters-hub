@@ -1,9 +1,11 @@
 "use client";
 
 import { useState, useRef, useEffect, useCallback } from "react";
+import { useTranslations } from "next-intl";
 import { searchAddress } from "@/lib/geocoding";
 
 interface AddressAutocompleteProps {
+  id?: string;
   value: string;
   onChange: (address: string) => void;
   onCoordsChange?: (lat: number, lng: number) => void;
@@ -22,19 +24,21 @@ interface Suggestion {
 }
 
 export function AddressAutocomplete({
+  id,
   value,
   onChange,
   onCoordsChange,
   onStreetNumberChange,
-  placeholder = "Start typing an address...",
+  placeholder,
   city,
   country,
 }: AddressAutocompleteProps) {
+  const t = useTranslations("address");
   const [suggestions, setSuggestions] = useState<Suggestion[]>([]);
   const [activeIndex, setActiveIndex] = useState(-1);
   const [isOpen, setIsOpen] = useState(false);
   const [loading, setLoading] = useState(false);
-  const [error, setError] = useState("");
+  const [notFound, setNotFound] = useState(false);
   const debounceRef = useRef<ReturnType<typeof setTimeout> | undefined>(
     undefined,
   );
@@ -45,23 +49,21 @@ export function AddressAutocomplete({
       if (q.length < 3) {
         setSuggestions([]);
         setIsOpen(false);
-        setError("");
+        setNotFound(false);
         return;
       }
 
       debounceRef.current = setTimeout(async () => {
         setLoading(true);
-        setError("");
+        setNotFound(false);
         try {
           const results = await searchAddress(q, city, country);
           setSuggestions(results);
           setIsOpen(results.length > 0);
           setActiveIndex(-1);
-          if (!results.length) {
-            setError("No results found");
-          }
+          setNotFound(results.length === 0);
         } catch {
-          setError("Search failed. Try again.");
+          setNotFound(true);
           setSuggestions([]);
         }
         setLoading(false);
@@ -122,6 +124,7 @@ export function AddressAutocomplete({
   return (
     <div className="relative">
       <input
+        id={id}
         type="text"
         value={value}
         onChange={handleInputChange}
@@ -132,18 +135,18 @@ export function AddressAutocomplete({
         onBlur={() => {
           setTimeout(() => setIsOpen(false), 200);
         }}
-        placeholder={placeholder}
-        className="w-full rounded-lg border border-gray-300 px-4 py-2.5 text-sm focus:border-amber-600 focus:outline-none focus:ring-2 focus:ring-amber-600/20"
+        placeholder={placeholder ?? t("placeholder")}
+        className="input-field"
         autoComplete="off"
       />
       {loading && (
         <div className="absolute z-10 mt-1 w-full rounded-lg border border-gray-200 bg-white px-4 py-3 text-sm text-gray-500 shadow-lg">
-          Searching...
+          {t("searching")}
         </div>
       )}
-      {error && !loading && !suggestions.length && value.length >= 3 && (
+      {notFound && !loading && !suggestions.length && value.length >= 3 && (
         <div className="absolute z-10 mt-1 w-full rounded-lg border border-gray-200 bg-white px-4 py-3 text-sm text-gray-500 shadow-lg">
-          Could not find address. Enter coordinates manually.
+          {t("notFound")}
         </div>
       )}
       {isOpen && suggestions.length > 0 && (

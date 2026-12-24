@@ -1,11 +1,16 @@
 import { cityUrlSlug } from "@/lib/catalog";
-import { notFound, redirect } from "next/navigation";
+import { notFound, permanentRedirect } from "next/navigation";
 import { Link } from "@/i18n/navigation";
 import Image from "next/image";
 import { Metadata } from "next";
 import { getTranslations, setRequestLocale } from "next-intl/server";
 import { Header } from "@/components/shared/Header";
 import { Footer } from "@/components/shared/Footer";
+import { OpeningHours } from "@/components/shared/OpeningHours";
+import { PlaceLocation } from "@/components/shared/PlaceLocation";
+import { amenityKey, normalizeAmenities, servingKey } from "@/lib/amenities";
+import { countryLabel } from "@/lib/countries";
+import { parseOpeningHours, toSchemaOpeningHours } from "@/lib/opening-hours";
 import { ReviewSection } from "@/components/shared/ReviewSection";
 import { ImageGallery } from "@/components/shared/ImageGallery";
 import { AddPhotoButton } from "@/components/shared/AddPhotoButton";
@@ -15,7 +20,7 @@ import { CafeProfileTracker } from "@/components/cafes/CafeProfileTracker";
 import { CafeTrackedLink } from "@/components/cafes/CafeTrackedLink";
 import { SaveCafeButton } from "@/components/cafes/SaveCafeButton";
 import { LocalBusinessJsonLd, BreadcrumbJsonLd, ReviewJsonLd } from "@/components/shared/JsonLd";
-import { buildAlternates, buildOgImage, buildOpenGraph, seoKeywords } from "@/lib/seo";
+import { buildAlternates, buildCanonical, buildOgImage, buildOpenGraph, localePath, seoKeywords } from "@/lib/seo";
 import { db } from "@/lib/db";
 
 export const revalidate = 3600;
@@ -25,19 +30,17 @@ export async function generateMetadata({ params }: { params: Promise<{ slug: str
   const { slug, locale } = await params;
   setRequestLocale(locale);
   const cafe = await db.cafe.findUnique({
-    where: { slug },
-    select: { name: true, city: true, country: true, description: true, coverImageUrl: true },
+    where: { slug, status: "VERIFIED" },
+    select: { name: true, city: true, country: true, countryCode: true, description: true, coverImageUrl: true },
   });
-  if (!cafe) {
-    const t = await getTranslations({ locale, namespace: "profiles" });
-    return { title: t("cafeNotFound") };
-  }
   const t = await getTranslations({ locale, namespace: "profiles" });
-  const title = t("cafeMetaTitle", { name: cafe.name, city: cafe.city, country: cafe.country });
-  const description = cafe.description ?? t("cafeMetaDescription", { name: cafe.name, city: cafe.city, country: cafe.country ?? "" });
+  if (!cafe) return { title: t("cafeNotFound"), robots: { index: false } };
+  const country = countryLabel(cafe.countryCode, locale, cafe.country);
+  const title = t("cafeMetaTitle", { name: cafe.name, city: cafe.city, country });
+  const description = cafe.description || t("cafeMetaDescription", { name: cafe.name, city: cafe.city, country });
 
   const ogImages = cafe.coverImageUrl
-    ? [buildOgImage(cafe.coverImageUrl!, `${cafe.name} cafe`)]
+    ? [buildOgImage(cafe.coverImageUrl, cafe.name)]
     : undefined;
 
   return {
@@ -76,10 +79,9 @@ export default async function CafeProfilePage({
   const { slug, locale } = await params;
   setRequestLocale(locale);
   const t = await getTranslations({ locale, namespace: "profiles" });
+  const tFilters = await getTranslations({ locale, namespace: "filters" });
 
-  let cafe;
-  try {
-    cafe = await db.cafe.findUnique({
+  const cafe = await db.cafe.findUnique({
       where: { slug },
       select: {
         id: true,
@@ -105,21 +107,19 @@ export default async function CafeProfilePage({
           createdAt: true,
           updatedAt: true,
           roasters: {
+            where: { roaster: { status: "VERIFIED" } },
             include: {
               roaster: {
-                select: { id: true, name: true, slug: true, city: true, country: true },
+                select: { id: true, name: true, slug: true, city: true, country: true, countryCode: true },
               },
             },
           },
         },
     });
-  } catch {
-    notFound();
-  }
 
   if (!cafe || cafe.status !== "VERIFIED") {
     const slugRedirect = await db.slugRedirect.findUnique({ where: { fromSlug: slug } });
-    if (slugRedirect?.entityType === "cafe") redirect(`/cafes/${slugRedirect.toSlug}`);
+    if (slugRedirect?.entityType === "cafe") permanentRedirect(localePath(locale, `/cafes/${slugRedirect.toSlug}`));
     notFound();
   }
 
@@ -161,9 +161,20 @@ export default async function CafeProfilePage({
   }));
 
   const isVerified = cafe.status === "VERIFIED";
-  const baseUrl = process.env.NEXT_PUBLIC_APP_URL || "https://beanmap.pl";
-  const profileUrl = `${baseUrl}/cafes/${slug}`;
-  const sameAs = [cafe.website, cafe.instagram].filter(Boolean) as string[];
+  const country = countryLabel(cafe.countryCode, locale, cafe.country);
+  const instagram = cafe.instagram?.replace(/^@/, "");
+  const hours = parseOpeningHours(cafe.openingHours);
+  const imageUrl = cafe.coverImageUrl ?? galleryImages.find((i) => i.isPrimary)?.url ?? galleryImages[0]?.url;
+  const amenities = normalizeAmenities(cafe.services).map((value) => ({
+    value,
+    label: amenityKey(value) ? tFilters(`amenity.${value}` as "amenity.wifi") : value,
+  }));
+  const servingLabel = (value: string) => {
+    const key = servingKey(value);
+    return key ? tFilters(`serving.${key}` as "serving.espresso") : value;
+  };
+  const profileUrl = buildCanonical(locale, `/cafes/${slug}`);
+  const sameAs = [cafe.website, instagram && `https://instagram.com/${instagram}`].filter(Boolean) as string[];
 
   return (
     <>
@@ -173,16 +184,20 @@ export default async function CafeProfilePage({
         description={cafe.description}
         address={cafe.address}
         city={cafe.city}
-        country={cafe.country}
-        image={cafe.coverImageUrl}
+        country={cafe.countryCode}
+        image={imageUrl}
+        lat={cafe.lat}
+        lng={cafe.lng}
+        openingHours={toSchemaOpeningHours(cafe.openingHours)}
+        rating={avgRating !== null ? { average: avgRating, count: approvedReviews.length } : null}
         telephone={cafe.phone}
         sameAs={sameAs}
         type="CafeOrCoffeeShop"
       />
       <BreadcrumbJsonLd
         items={[
-          { name: t("home"), url: baseUrl },
-          { name: t("cafes"), url: `${baseUrl}/cafes` },
+          { name: t("home"), url: buildCanonical(locale) },
+          { name: t("cafes"), url: buildCanonical(locale, "/cafes") },
           { name: cafe.name, url: profileUrl },
         ]}
       />
@@ -201,7 +216,7 @@ export default async function CafeProfilePage({
       <CafeProfileTracker cafeId={cafe.id} />
 
       {/* Breadcrumb */}
-      <div className="max-w-7xl mx-auto px-6 pt-8">
+      <div className="w-full max-w-7xl mx-auto px-6 pt-8">
         <nav className="flex flex-wrap label-mono text-outline gap-2">
           <Link className="hover:text-primary transition-colors" href="/">{t("home")}</Link>
           <span>›</span>
@@ -211,7 +226,7 @@ export default async function CafeProfilePage({
             className="hover:text-primary transition-colors"
             href={`/cafes/country/${cafe.countryCode}`}
           >
-            {cafe.country}
+            {country}
           </Link>
           <span>›</span>
           <Link
@@ -229,9 +244,9 @@ export default async function CafeProfilePage({
       <div className="w-full max-w-7xl mx-auto px-3 sm:px-6 mt-6">
       <header className="w-full h-[360px] md:h-[480px] relative overflow-hidden rounded-2xl">
         <div className="absolute inset-0 bg-[#2a1f19]">
-          {cafe.coverImageUrl && (
+          {imageUrl && (
             <Image
-              src={cafe.coverImageUrl}
+              src={imageUrl}
               alt={cafe.name}
               fill
               className="object-cover opacity-80"
@@ -254,10 +269,10 @@ export default async function CafeProfilePage({
             <svg className="w-5 h-5 text-primary-fixed-dim" fill="currentColor" viewBox="0 0 24 24">
               <path d="M12 2C8.13 2 5 5.13 5 9c0 5.25 7 13 7 13s7-7.75 7-13c0-3.87-3.13-7-7-7zm0 9.5c-1.38 0-2.5-1.12-2.5-2.5s1.12-2.5 2.5-2.5 2.5 1.12 2.5 2.5-1.12 2.5-2.5 2.5z" />
             </svg>
-            {cafe.city} — {cafe.country}
+            {cafe.city} — {country}
             {avgRating !== null && (
               <span className="ml-2 text-[#f2a77d]">
-                ★ {avgRating.toFixed(1)} ({approvedReviews.length} {approvedReviews.length === 1 ? t("reviewCount", { count: 1 }) : t("reviewCount", { count: approvedReviews.length })})</span>
+                ★ {avgRating.toFixed(1)} · {t("reviewCount", { count: approvedReviews.length })}</span>
             )}
           </div>
         </div>
@@ -282,7 +297,7 @@ export default async function CafeProfilePage({
           {galleryImages.length > 0 && (
             <section>
               <h2 className="text-[clamp(1.75rem,3vw,2.5rem)] mb-6">{t("photos")}</h2>
-              <ImageGallery images={galleryImages} />
+              <ImageGallery images={galleryImages} name={cafe.name} />
             </section>
           )}
 
@@ -295,11 +310,11 @@ export default async function CafeProfilePage({
             <section className="grid gap-6 sm:grid-cols-2">
               {cafe.serving.length > 0 && (
                 <div>
-                  <h3 className="font-headline text-xl mb-3">{t("whatTheyServe")}</h3>
+                  <h3 className="text-2xl mb-4">{t("whatTheyServe")}</h3>
                   <div className="flex flex-wrap gap-2">
                     {cafe.serving.map((item) => (
                       <span key={item} className="bg-surface-container text-sm px-3 py-1 rounded-full">
-                        {item}
+                        {servingLabel(item)}
                       </span>
                     ))}
                   </div>
@@ -307,12 +322,12 @@ export default async function CafeProfilePage({
               )}
               {cafe.services.length > 0 && (
                 <div>
-                  <h3 className="font-headline text-xl mb-3">{t("amenities")}</h3>
+                  <h3 className="text-2xl mb-4">{t("amenities")}</h3>
                   <div className="grid grid-cols-2 gap-3">
-                    {cafe.services.map((item) => (
-                      <div key={item} className="flex items-center gap-2 text-sm text-on-surface-variant/80">
-                        <AmenityIcon service={item} className="w-5 h-5 text-on-surface-variant/60 shrink-0" />
-                        <span>{item}</span>
+                    {amenities.map((item) => (
+                      <div key={item.value} className="flex items-center gap-2 text-sm text-on-surface-variant">
+                        <AmenityIcon service={item.value} className="w-5 h-5 text-on-surface-variant/60 shrink-0" />
+                        <span>{item.label}</span>
                       </div>
                     ))}
                   </div>
@@ -322,23 +337,19 @@ export default async function CafeProfilePage({
           )}
 
           {/* Opening hours */}
-          {cafe.openingHours && (
+          {hours && (
             <section>
-              <h3 className="font-headline text-xl mb-3">{t("openingHours")}</h3>
-              <div className="text-sm text-on-surface-variant/80 space-y-1">
-                {(typeof cafe.openingHours === "string" ? cafe.openingHours : JSON.stringify(cafe.openingHours))
-                  .split("\n")
-                  .map((line: string, i: number) => {
-                    const [day, hours] = line.split("\t");
-                    return (
-                      <div key={i} className="flex gap-4">
-                        <span className="w-28 font-medium">{day}</span>
-                        <span>{hours}</span>
-                      </div>
-                    );
-                  })}
-              </div>
+              <h2 className="text-[clamp(1.75rem,3vw,2.5rem)] mb-6">{t("openingHours")}</h2>
+              <OpeningHours view={hours} />
             </section>
+          )}
+
+          {cafe.lat !== null && cafe.lng !== null && (
+            <PlaceLocation
+              lat={cafe.lat}
+              lng={cafe.lng}
+              address={[cafe.address, cafe.city, country].filter(Boolean).join(", ")}
+            />
           )}
 
           {/* Reviews */}
@@ -359,7 +370,7 @@ export default async function CafeProfilePage({
                   >
                     <p className="font-medium">{roaster.name}</p>
                     <p className="text-sm text-on-surface-variant/60">
-                      {roaster.city}, {roaster.country}
+                      {roaster.city}, {countryLabel(roaster.countryCode, locale, roaster.country)}
                     </p>
                   </Link>
                 ))}
@@ -389,7 +400,7 @@ export default async function CafeProfilePage({
                   <svg className="w-5 h-5 text-on-surface-variant/40 mt-0.5" fill="currentColor" viewBox="0 0 24 24">
                     <path d="M12 2C8.13 2 5 5.13 5 9c0 5.25 7 13 7 13s7-7.75 7-13c0-3.87-3.13-7-7-7z" />
                   </svg>
-                  <p className="text-sm text-on-surface-variant">{cafe.city}, {cafe.country}</p>
+                  <p className="text-sm text-on-surface-variant">{cafe.city}, {country}</p>
                 </div>
                 {cafe.address && (
                   <div className="flex items-start gap-3">
@@ -419,17 +430,17 @@ export default async function CafeProfilePage({
                 <div className="flex flex-wrap items-center gap-4 mt-8 pt-8 border-t border-surface-container">
                   {cafe.instagram && (
                     <CafeTrackedLink
-                      href={`https://instagram.com/${cafe.instagram.replace("@", "")}`}
+                      href={`https://instagram.com/${instagram}`}
                       cafeId={cafe.id}
                       eventType="CONTACT_CLICK"
                       className="text-on-surface-variant/60 hover:text-primary transition-colors text-sm"
                     >
-                      @{cafe.instagram.replace("@", "")}
+                      @{instagram}
                     </CafeTrackedLink>
                   )}
                   {cafe.phone && (
                     <CafeTrackedLink
-                      href={`tel:${cafe.phone}`}
+                      href={`tel:${cafe.phone.replace(/[^+\d]/g, "")}`}
                       cafeId={cafe.id}
                       eventType="CONTACT_CLICK"
                       className="text-on-surface-variant/60 hover:text-primary transition-colors text-sm"

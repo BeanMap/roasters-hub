@@ -1,9 +1,11 @@
 "use client";
 
 import { useState, useMemo } from "react";
+import { useTranslations } from "next-intl";
 import { searchCountries, type Country } from "@/lib/countries";
 
 interface CountryAutocompleteProps {
+  id?: string;
   value: string;
   onChange: (countryName: string, countryCode: string) => void;
   locale: string;
@@ -12,12 +14,14 @@ interface CountryAutocompleteProps {
 }
 
 export function CountryAutocomplete({
+  id,
   value,
   onChange,
   locale,
-  placeholder = "Select country...",
+  placeholder,
   validationError,
 }: CountryAutocompleteProps) {
+  const t = useTranslations("address");
   const [userEdited, setUserEdited] = useState(false);
   const [query, setQuery] = useState(() => value || "");
   const [suggestions, setSuggestions] = useState<Country[]>([]);
@@ -75,6 +79,7 @@ export function CountryAutocomplete({
   return (
     <div className="relative">
       <input
+        id={id}
         type="text"
         value={shown}
         onChange={(e) => handleInput(e.target.value)}
@@ -84,8 +89,8 @@ export function CountryAutocomplete({
         }}
         onBlur={() => setTimeout(() => setIsOpen(false), 200)}
         onKeyDown={handleKeyDown}
-        placeholder={placeholder}
-        className="w-full border border-outline/30 rounded-lg px-3 py-2 bg-surface text-sm focus:outline-none focus:ring-2 focus:ring-primary"
+        placeholder={placeholder ?? t("country")}
+        className="input-field"
         autoComplete="off"
       />
       {isOpen && suggestions.length > 0 && (

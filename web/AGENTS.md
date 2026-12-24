@@ -16,7 +16,7 @@
 
 | Pakiet | Faktyczna wersja |
 |--------|-----------------|
-| Next.js | **16.4.4** |
+| Next.js | **16.5.3** |
 | React | **19.2.4** |
 | Prisma | **7.10.1** |
 | Tailwind CSS | **4** |
@@ -83,7 +83,7 @@ Wszystkie strony z zapytaniami Prisma mają `export const revalidate = 3600`.
 
 **Reguła: każda nowa strona z `db.*` musi mieć `export const revalidate = 3600`.**
 
-**Reguła: każdy Server Action zmieniający dane MUSI wywołać `revalidatePath()` dla WSZYSTKICH stron, które wyświetlają te dane.** Checklist:
+**Reguła: każdy Server Action zmieniający dane MUSI odświeżyć WSZYSTKIE strony, które wyświetlają te dane.** Używaj `revalidateLocalized("/sciezka")` z `src/lib/revalidate-localized.ts`, nie `revalidatePath()`: strony są w cache pod `/pl/...`, `/en/...`, `/de/...`, więc `revalidatePath("/roasters")` nic nie robi. Checklist:
 - `/` — homepage stats (roasterCount, countryCount)
 - `/roasters` — katalog
 - `/roasters/[slug]` — profil

@@ -9,10 +9,11 @@ export async function generateMetadata({
 }): Promise<Metadata> {
   const { locale } = await params;
   const t = await getTranslations({ locale, namespace: "register" });
-  const title = `${t("registerCafe")} | Bean Map`;
-  const description = "List your specialty coffee cafe on Bean Map. Connect with roasters and coffee enthusiasts.";
+  const title = t("registerCafe");
+  const description = t("cafeMetaDescription");
   return {
-    title,
+    // The parent layout sets its own title, so the site-wide "%s | Bean Map" template stops there.
+    title: { absolute: `${title} | Bean Map` },
     description,
     keywords: seoKeywords("registerCafe"),
     alternates: buildAlternates(locale, "/register/cafe"),

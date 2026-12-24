@@ -7,7 +7,7 @@ export class RoastersPage extends BasePage {
   }
 
   async goto(): Promise<void> {
-    await this.page.goto("/roasters");
+    await this.page.goto("/en/roasters");
     await this.waitForLoad();
   }
 
@@ -24,13 +24,13 @@ export class RoastersPage extends BasePage {
   }
 
   async expectRoasterCardsVisible(): Promise<void> {
-    const cards = this.page.locator("a[href^='/roasters/']");
+    const cards = this.page.locator("main a[href^='/en/roasters/']");
     await expect(cards.first()).toBeVisible();
   }
 
   async clickFirstRoaster(): Promise<void> {
     await this.page
-      .locator("[data-testid='roaster-card'], a[href^='/roasters/']")
+      .locator("[data-testid='roaster-card'], main a[href^='/en/roasters/']")
       .first()
       .click();
   }

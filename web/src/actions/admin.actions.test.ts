@@ -4,6 +4,7 @@ import { describe, it, expect, vi, beforeEach } from "vitest";
 
 vi.mock("next/cache", () => ({
   revalidatePath: vi.fn(),
+  revalidateTag: vi.fn(),
 }));
 
 vi.mock("@/lib/auth", () => ({
@@ -19,24 +20,24 @@ vi.mock("@/lib/db", () => ({
 }));
 
 vi.mock("@/lib/email", () => ({
-  sendRoasterVerifiedEmail: vi.fn(),
-  sendRoasterRejectedEmail: vi.fn(),
+  sendListingVerifiedEmail: vi.fn(),
+  sendListingRejectedEmail: vi.fn(),
 }));
 
 import { revalidatePath } from "next/cache";
 import { requireAdmin } from "@/lib/auth";
 import { db } from "@/lib/db";
 import {
-  sendRoasterVerifiedEmail,
-  sendRoasterRejectedEmail,
+  sendListingVerifiedEmail,
+  sendListingRejectedEmail,
 } from "@/lib/email";
 import { verifyRoaster, rejectRoaster } from "@/actions/admin.actions";
 
 const mockRequireAdmin = vi.mocked(requireAdmin);
 const mockRevalidatePath = vi.mocked(revalidatePath);
 const mockUpdate = db.roaster.update as unknown as ReturnType<typeof vi.fn>;
-const mockSendVerified = vi.mocked(sendRoasterVerifiedEmail);
-const mockSendRejected = vi.mocked(sendRoasterRejectedEmail);
+const mockSendVerified = vi.mocked(sendListingVerifiedEmail);
+const mockSendRejected = vi.mocked(sendListingRejectedEmail);
 
 // ── verifyRoaster ──────────────────────────────────────────────────────────
 
@@ -101,11 +102,11 @@ describe("verifyRoaster", () => {
 
     await verifyRoaster("roaster-1");
 
-    expect(mockRevalidatePath).toHaveBeenCalledWith("/");
-    expect(mockRevalidatePath).toHaveBeenCalledWith("/roasters");
-    expect(mockRevalidatePath).toHaveBeenCalledWith("/roasters/my-roaster");
-    expect(mockRevalidatePath).toHaveBeenCalledWith("/admin/pending");
-    expect(mockRevalidatePath).toHaveBeenCalledWith("/map");
+    expect(mockRevalidatePath).toHaveBeenCalledWith("/pl");
+    expect(mockRevalidatePath).toHaveBeenCalledWith("/pl/roasters");
+    expect(mockRevalidatePath).toHaveBeenCalledWith("/pl/roasters/my-roaster");
+    expect(mockRevalidatePath).toHaveBeenCalledWith("/pl/admin/pending");
+    expect(mockRevalidatePath).toHaveBeenCalledWith("/pl/map");
   });
 
   it("sends verification email when roaster has an email", async () => {
@@ -119,6 +120,7 @@ describe("verifyRoaster", () => {
     await verifyRoaster("roaster-1");
 
     expect(mockSendVerified).toHaveBeenCalledWith({
+      kind: "roaster",
       email: "owner@example.com",
       name: "Test Roaster",
       slug: "test-roaster",
@@ -201,11 +203,11 @@ describe("rejectRoaster", () => {
 
     await rejectRoaster("roaster-1", "reason");
 
-    expect(mockRevalidatePath).toHaveBeenCalledWith("/");
-    expect(mockRevalidatePath).toHaveBeenCalledWith("/roasters");
-    expect(mockRevalidatePath).toHaveBeenCalledWith("/roasters/my-roaster");
-    expect(mockRevalidatePath).toHaveBeenCalledWith("/admin/pending");
-    expect(mockRevalidatePath).toHaveBeenCalledWith("/map");
+    expect(mockRevalidatePath).toHaveBeenCalledWith("/pl");
+    expect(mockRevalidatePath).toHaveBeenCalledWith("/pl/roasters");
+    expect(mockRevalidatePath).toHaveBeenCalledWith("/pl/roasters/my-roaster");
+    expect(mockRevalidatePath).toHaveBeenCalledWith("/pl/admin/pending");
+    expect(mockRevalidatePath).toHaveBeenCalledWith("/pl/map");
   });
 
   it("sends rejection email with reason when roaster has an email", async () => {
@@ -219,6 +221,7 @@ describe("rejectRoaster", () => {
     await rejectRoaster("roaster-1", "Missing website");
 
     expect(mockSendRejected).toHaveBeenCalledWith({
+      kind: "roaster",
       email: "owner@example.com",
       name: "Test Roaster",
       reason: "Missing website",

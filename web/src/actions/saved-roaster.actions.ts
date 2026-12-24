@@ -1,15 +1,15 @@
 "use server";
 
-import { revalidatePath } from "next/cache";
+import { revalidateLocalized } from "@/lib/revalidate-localized";
 import { db } from "@/lib/db";
-import { requireAuth } from "@/lib/auth";
+import { requireAuth, requireUser } from "@/lib/auth";
 import type { ActionResult } from "@/types/actions";
 
 export async function saveRoaster(
   roasterId: string,
 ): Promise<ActionResult> {
   try {
-    const userId = await requireAuth();
+    const userId = await requireUser();
 
     await db.savedRoaster.upsert({
       where: {
@@ -19,7 +19,7 @@ export async function saveRoaster(
       create: { userId, roasterId },
     });
 
-    revalidatePath("/dashboard/cafe");
+    revalidateLocalized("/dashboard/saved");
 
     return { success: true, data: undefined };
   } catch (error) {
@@ -41,7 +41,7 @@ export async function unsaveRoaster(
       where: { userId, roasterId },
     });
 
-    revalidatePath("/dashboard/cafe");
+    revalidateLocalized("/dashboard/saved");
 
     return { success: true, data: undefined };
   } catch (error) {

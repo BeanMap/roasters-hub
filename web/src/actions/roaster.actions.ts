@@ -1,11 +1,12 @@
 "use server";
 
-import { revalidatePath } from "next/cache";
+import { revalidateLocalized } from "@/lib/revalidate-localized";
 import { auth } from "@clerk/nextjs/server";
 import { db } from "@/lib/db";
 import { generateUniqueSlug } from "@/lib/slug";
+import { parsePostedHours } from "@/lib/opening-hours";
 import { normalizeLocation } from "@/lib/country-codes";
-import { requireRoasterOwner } from "@/lib/auth";
+import { ensureUserProfile, requireRoasterOwner } from "@/lib/auth";
 import {
   CreateRoasterSchema,
   UpdateRoasterSchema,
@@ -64,12 +65,11 @@ export async function createRoasterRegistration(
 
     const { name, city, description, openingHours: hoursRaw, ...rest } = parsed.data;
 
+    if (userId) await ensureUserProfile(userId);
+
     const slug = await generateUniqueSlug(name, city);
 
-    let openingHours: import("@prisma/client").Prisma.InputJsonValue | undefined = undefined;
-    if (hoursRaw) {
-      try { openingHours = JSON.parse(hoursRaw); } catch { /* skip */ }
-    }
+    const openingHours = parsePostedHours(hoursRaw);
 
     const roaster = await db.roaster.create({
       data: {
@@ -92,9 +92,12 @@ export async function createRoasterRegistration(
       },
     });
 
-    revalidatePath("/admin/pending");
+    revalidateLocalized("/admin/pending");
+    revalidateLocalized("/admin");
 
-    sendNewRegistrationNotification({
+    // Awaited: a serverless function may be frozen as soon as the response is sent.
+    await sendNewRegistrationNotification({
+      kind: "roaster",
       name,
       city,
       country: rest.country,
@@ -157,15 +160,17 @@ export async function updateRoasterProfile(
         certifications: data.certifications,
         origins: data.origins,
         roastStyles: data.roastStyles,
+        // Absent field = keep the stored hours.
+        openingHours: parsePostedHours(String(formData.get("openingHours") ?? "")),
       },
       select: { slug: true },
     });
 
-    revalidatePath("/");
-    revalidatePath("/roasters");
-    revalidatePath(`/roasters/${roaster.slug}`);
-    revalidatePath("/map");
-    revalidatePath("/dashboard/roaster");
+    revalidateLocalized("/");
+    revalidateLocalized("/roasters");
+    revalidateLocalized(`/roasters/${roaster.slug}`);
+    revalidateLocalized("/map");
+    revalidateLocalized("/dashboard/roaster");
 
     return { success: true, data: { slug: roaster.slug } };
   } catch (error) {
@@ -198,11 +203,11 @@ export async function deleteRoasterImage(
       select: { slug: true },
     });
 
-    revalidatePath("/");
-    revalidatePath("/roasters");
-    revalidatePath(`/roasters/${roaster?.slug}`);
-    revalidatePath("/map");
-    revalidatePath("/dashboard/roaster");
+    revalidateLocalized("/");
+    revalidateLocalized("/roasters");
+    revalidateLocalized(`/roasters/${roaster?.slug}`);
+    revalidateLocalized("/map");
+    revalidateLocalized("/dashboard/roaster");
 
     return { success: true, data: undefined };
   } catch (error) {
@@ -225,11 +230,11 @@ export async function revalidateAfterUpload(
       select: { slug: true },
     });
 
-    revalidatePath("/");
-    revalidatePath("/roasters");
-    revalidatePath(`/roasters/${roaster?.slug}`);
-    revalidatePath("/map");
-    revalidatePath("/dashboard/roaster");
+    revalidateLocalized("/");
+    revalidateLocalized("/roasters");
+    revalidateLocalized(`/roasters/${roaster?.slug}`);
+    revalidateLocalized("/map");
+    revalidateLocalized("/dashboard/roaster");
 
     return { success: true, data: undefined };
   } catch (error) {

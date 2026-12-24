@@ -1,19 +1,22 @@
 "use server";
 
-import { revalidatePath } from "next/cache";
+import { revalidateLocalized } from "@/lib/revalidate-localized";
 import { auth, currentUser } from "@clerk/nextjs/server";
 import { db } from "@/lib/db";
-import { requireAdmin } from "@/lib/auth";
+import { ensureUserProfile, requireAdmin } from "@/lib/auth";
 import {
   CreateReviewSchema,
   CreateCafeReviewSchema,
+  UpdateReviewSchema,
   type ActionResult,
 } from "@/types/actions";
 
 export async function submitReview(formData: FormData): Promise<ActionResult> {
   try {
+    // The form is shown to signed-in users only; enforce it here too.
     const { userId } = await auth();
-    const user = userId ? await currentUser() : null;
+    if (!userId) return { success: false, error: "Unauthorized" };
+    const user = await currentUser();
     const authorName = user?.fullName ?? (formData.get("authorName") as string);
     if (!authorName || authorName.length < 2) {
       return { success: false, error: "Name is required" };
@@ -44,35 +47,15 @@ export async function submitReview(formData: FormData): Promise<ActionResult> {
     });
     if (!roaster) return { success: false, error: "Roaster not found" };
 
-    try {
-      if (userId) {
-        const existing = await db.review.findFirst({
-          where: { userId, roasterId },
-        });
-        if (existing) {
-          return {
-            success: false,
-            error:
-              "You've already reviewed this place. You can edit your existing review below.",
-          };
-        }
-      }
-      await db.review.create({
-        data: {
-          roasterId,
-          authorName,
-          rating,
-          comment: comment || null,
-          userId: userId ?? null,
-        },
-      });
-    } catch {
-      // Fallback: userId column may not exist yet
-      await db.review.create({
-        data: { roasterId, authorName, rating, comment: comment || null },
-      });
-    }
-    revalidatePath(`/roasters/${roaster.slug}`);
+    await ensureUserProfile(userId);
+    const existing = await db.review.findFirst({ where: { userId, roasterId }, select: { id: true } });
+    if (existing) return { success: false, error: "ALREADY_REVIEWED" };
+
+    await db.review.create({
+      data: { roasterId, authorName, rating, comment: comment || null, userId },
+    });
+    revalidateLocalized("/admin/reviews");
+    revalidateLocalized(`/roasters/${roaster.slug}`);
     return { success: true, data: undefined };
   } catch (error) {
     console.error("[submitReview]", error);
@@ -84,8 +67,10 @@ export async function submitCafeReview(
   formData: FormData,
 ): Promise<ActionResult> {
   try {
+    // The form is shown to signed-in users only; enforce it here too.
     const { userId } = await auth();
-    const user = userId ? await currentUser() : null;
+    if (!userId) return { success: false, error: "Unauthorized" };
+    const user = await currentUser();
     const authorName = user?.fullName ?? (formData.get("authorName") as string);
     if (!authorName || authorName.length < 2) {
       return { success: false, error: "Name is required" };
@@ -116,35 +101,15 @@ export async function submitCafeReview(
     });
     if (!cafe) return { success: false, error: "Cafe not found" };
 
-    try {
-      if (userId) {
-        const existing = await db.review.findFirst({
-          where: { userId, cafeId },
-        });
-        if (existing) {
-          return {
-            success: false,
-            error:
-              "You've already reviewed this place. You can edit your existing review below.",
-          };
-        }
-      }
-      await db.review.create({
-        data: {
-          cafeId,
-          authorName,
-          rating,
-          comment: comment || null,
-          userId: userId ?? null,
-        },
-      });
-    } catch {
-      // Fallback: userId column may not exist yet
-      await db.review.create({
-        data: { cafeId, authorName, rating, comment: comment || null },
-      });
-    }
-    revalidatePath(`/cafes/${cafe.slug}`);
+    await ensureUserProfile(userId);
+    const existing = await db.review.findFirst({ where: { userId, cafeId }, select: { id: true } });
+    if (existing) return { success: false, error: "ALREADY_REVIEWED" };
+
+    await db.review.create({
+      data: { cafeId, authorName, rating, comment: comment || null, userId },
+    });
+    revalidateLocalized("/admin/reviews");
+    revalidateLocalized(`/cafes/${cafe.slug}`);
     return { success: true, data: undefined };
   } catch (error) {
     console.error("[submitCafeReview]", error);
@@ -169,29 +134,18 @@ export async function updateReview(
       return { success: false, error: "Forbidden" };
     }
 
-    try {
-      await db.review.update({
-        where: { id: reviewId },
-        data: {
-          ...(data.rating !== undefined ? { rating: data.rating } : {}),
-          ...(data.comment !== undefined ? { comment: data.comment } : {}),
-          updatedAt: new Date(),
-        },
-      });
-    } catch {
-      // Fallback: updatedAt column may not exist yet
-      await db.review.update({
-        where: { id: reviewId },
-        data: {
-          ...(data.rating !== undefined ? { rating: data.rating } : {}),
-          ...(data.comment !== undefined ? { comment: data.comment } : {}),
-        },
-      });
-    }
+    const parsed = UpdateReviewSchema.safeParse(data);
+    if (!parsed.success) return { success: false, error: "Validation failed" };
 
-    if (review.roaster?.slug) revalidatePath(`/roasters/${review.roaster.slug}`);
-    if (review.cafe?.slug) revalidatePath(`/cafes/${review.cafe.slug}`);
-    revalidatePath("/admin/reviews");
+    // An edited review is new content: back to moderation, or approval could be used to publish anything.
+    await db.review.update({
+      where: { id: reviewId },
+      data: { ...parsed.data, status: "PENDING", updatedAt: new Date() },
+    });
+
+    if (review.roaster?.slug) revalidateLocalized(`/roasters/${review.roaster.slug}`);
+    if (review.cafe?.slug) revalidateLocalized(`/cafes/${review.cafe.slug}`);
+    revalidateLocalized("/admin/reviews");
 
     return { success: true, data: undefined };
   } catch (error) {
@@ -227,9 +181,9 @@ export async function deleteReview(reviewId: string): Promise<ActionResult> {
 
     await db.review.delete({ where: { id: reviewId } });
 
-    if (review.roaster?.slug) revalidatePath(`/roasters/${review.roaster.slug}`);
-    if (review.cafe?.slug) revalidatePath(`/cafes/${review.cafe.slug}`);
-    revalidatePath("/admin/reviews");
+    if (review.roaster?.slug) revalidateLocalized(`/roasters/${review.roaster.slug}`);
+    if (review.cafe?.slug) revalidateLocalized(`/cafes/${review.cafe.slug}`);
+    revalidateLocalized("/admin/reviews");
 
     return { success: true, data: undefined };
   } catch (error) {
@@ -252,9 +206,9 @@ export async function approveReview(reviewId: string): Promise<ActionResult> {
         cafe: { select: { slug: true } },
       },
     });
-    if (review.roaster) revalidatePath(`/roasters/${review.roaster.slug}`);
-    if (review.cafe) revalidatePath(`/cafes/${review.cafe.slug}`);
-    revalidatePath("/admin/reviews");
+    if (review.roaster) revalidateLocalized(`/roasters/${review.roaster.slug}`);
+    if (review.cafe) revalidateLocalized(`/cafes/${review.cafe.slug}`);
+    revalidateLocalized("/admin/reviews");
     return { success: true, data: undefined };
   } catch (error) {
     console.error("[approveReview]", error);
@@ -276,9 +230,9 @@ export async function rejectReview(reviewId: string): Promise<ActionResult> {
         cafe: { select: { slug: true } },
       },
     });
-    if (review.roaster) revalidatePath(`/roasters/${review.roaster.slug}`);
-    if (review.cafe) revalidatePath(`/cafes/${review.cafe.slug}`);
-    revalidatePath("/admin/reviews");
+    if (review.roaster) revalidateLocalized(`/roasters/${review.roaster.slug}`);
+    if (review.cafe) revalidateLocalized(`/cafes/${review.cafe.slug}`);
+    revalidateLocalized("/admin/reviews");
     return { success: true, data: undefined };
   } catch (error) {
     console.error("[rejectReview]", error);

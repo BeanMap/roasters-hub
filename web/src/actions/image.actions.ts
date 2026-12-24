@@ -1,9 +1,10 @@
 "use server";
 
-import { revalidatePath } from "next/cache";
+import { revalidateLocalized } from "@/lib/revalidate-localized";
 import { auth } from "@clerk/nextjs/server";
 import { db } from "@/lib/db";
-import { requireAdmin, requireAuth } from "@/lib/auth";
+import { requireAdmin, requireAuth, requireUser } from "@/lib/auth";
+import { getImageLimits } from "@/lib/image-limits";
 import { revalidateEntity } from "@/lib/revalidation";
 import type { EntityType } from "@prisma/client";
 import { type ActionResult } from "@/types/actions";
@@ -36,7 +37,7 @@ export async function uploadImage(
   isDefault: boolean,
 ): Promise<ActionResult<{ id: string }>> {
   try {
-    const userId = await requireAuth();
+    const userId = await requireUser();
 
     const settings = await getAppSettings();
 
@@ -52,24 +53,12 @@ export async function uploadImage(
         };
       }
     } else if (entityId) {
-      const total = await db.image.count({
-        where: { entityType, ...entityImageWhere(entityType, entityId), status: { not: "REJECTED" } },
-      });
-      if (total >= settings.imageMaxTotal) {
-        return {
-          success: false,
-          error: `Image limit reached for this entity (${settings.imageMaxTotal})`,
-        };
+      const limits = await getImageLimits(entityType, entityId, userId);
+      if (limits.total >= limits.maxTotal) {
+        return { success: false, error: `Image limit reached for this entity (${limits.maxTotal})` };
       }
-
-      const userCount = await db.image.count({
-        where: { entityType, ...entityImageWhere(entityType, entityId), uploadedById: userId },
-      });
-      if (userCount >= settings.imageMaxPerUser) {
-        return {
-          success: false,
-          error: `You've reached the upload limit per entity (${settings.imageMaxPerUser})`,
-        };
+      if (limits.userTotal >= limits.maxPerUser) {
+        return { success: false, error: `You've reached the upload limit per entity (${limits.maxPerUser})` };
       }
     }
 
@@ -88,9 +77,9 @@ export async function uploadImage(
     if (entityId) {
       await revalidateEntity(entityType, entityId);
     } else {
-      revalidatePath("/admin/images");
-      revalidatePath("/dashboard/roaster");
-      revalidatePath("/dashboard/cafe");
+      revalidateLocalized("/admin/images");
+      revalidateLocalized("/dashboard/roaster");
+      revalidateLocalized("/dashboard/cafe");
     }
 
     return { success: true, data: { id: image.id } };
@@ -131,7 +120,7 @@ export async function approveImage(imageId: string): Promise<ActionResult> {
     if (entityId) {
       await revalidateEntity(image.entityType, entityId);
     }
-    revalidatePath("/admin/images/pending");
+    revalidateLocalized("/admin/images/pending");
 
     return { success: true, data: undefined };
   } catch (error) {
@@ -163,7 +152,7 @@ export async function rejectImage(imageId: string): Promise<ActionResult> {
         await revalidateEntity(image.entityType, entityId);
       }
     }
-    revalidatePath("/admin/images/pending");
+    revalidateLocalized("/admin/images/pending");
 
     return { success: true, data: undefined };
   } catch (error) {
@@ -200,7 +189,7 @@ export async function deleteImage(imageId: string): Promise<ActionResult> {
     if (entityId) {
       await revalidateEntity(image.entityType, entityId);
     }
-    revalidatePath("/admin/images");
+    revalidateLocalized("/admin/images");
 
     return { success: true, data: undefined };
   } catch (error) {
@@ -270,21 +259,7 @@ export async function getImageUploadInfo(
   entityType: EntityType,
   entityId: string,
 ): Promise<{ total: number; userTotal: number; maxTotal: number; maxPerUser: number }> {
-  const userId = await requireAuth();
-  const settings = await getAppSettings();
-
-  const where = { entityType, ...entityImageWhere(entityType, entityId) };
-  const [total, userTotal] = await Promise.all([
-    db.image.count({ where: { ...where, status: { not: "REJECTED" } } }),
-    db.image.count({ where: { ...where, uploadedById: userId } }),
-  ]);
-
-  return {
-    total,
-    userTotal,
-    maxTotal: settings.imageMaxTotal,
-    maxPerUser: settings.imageMaxPerUser,
-  };
+  return getImageLimits(entityType, entityId, await requireAuth());
 }
 
 export async function reorderImages(

@@ -7,7 +7,7 @@ export class MapPage extends BasePage {
   }
 
   async goto(): Promise<void> {
-    await this.page.goto("/map");
+    await this.page.goto("/en/map");
     await this.waitForLoad();
   }
 

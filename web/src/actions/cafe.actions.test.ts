@@ -1,15 +1,20 @@
 import { describe, it, expect, vi, beforeEach } from "vitest";
 
-vi.mock("next/cache", () => ({ revalidatePath: vi.fn() }));
+vi.mock("next/cache", () => ({ revalidatePath: vi.fn(), revalidateTag: vi.fn() }));
 vi.mock("@/lib/db", () => ({
   db: {
     cafe: { create: vi.fn(), update: vi.fn() },
-    userProfile: { update: vi.fn() },
+    userProfile: { updateMany: vi.fn() },
   },
 }));
 vi.mock("@/lib/slug", () => ({ generateUniqueCafeSlug: vi.fn() }));
-vi.mock("@/lib/email", () => ({ sendNewRegistrationNotification: vi.fn() }));
+vi.mock("@/lib/email", () => ({
+  sendNewRegistrationNotification: vi.fn(),
+  sendListingVerifiedEmail: vi.fn(),
+  sendListingRejectedEmail: vi.fn(),
+}));
 vi.mock("@/lib/auth", () => ({
+  ensureUserProfile: vi.fn(),
   requireAdmin: vi.fn(),
   requireCafeOwner: vi.fn(),
 }));
@@ -21,12 +26,12 @@ import { revalidatePath } from "next/cache";
 import { auth } from "@clerk/nextjs/server";
 import { db } from "@/lib/db";
 import { generateUniqueCafeSlug } from "@/lib/slug";
-import { requireAdmin } from "@/lib/auth";
+import { ensureUserProfile, requireAdmin } from "@/lib/auth";
 import { createCafe, verifyCafe, rejectCafe } from "@/actions/cafe.actions";
 
 const mockCreate = db.cafe.create as unknown as ReturnType<typeof vi.fn>;
 const mockUpdate = db.cafe.update as unknown as ReturnType<typeof vi.fn>;
-const mockUserUpdate = db.userProfile.update as unknown as ReturnType<typeof vi.fn>;
+const mockUserUpdate = db.userProfile.updateMany as unknown as ReturnType<typeof vi.fn>;
 const mockSlug = vi.mocked(generateUniqueCafeSlug);
 const mockRequireAdmin = vi.mocked(requireAdmin);
 const mockRevalidatePath = vi.mocked(revalidatePath);
@@ -74,7 +79,7 @@ describe("createCafe", () => {
     if (!result.success) expect(result.error).toContain("signed in");
   });
 
-  it("creates cafe as owner, updates userProfile, revalidates /cafes", async () => {
+  it("creates cafe as owner, updates userProfile, revalidates /admin/cafes", async () => {
     mockAuth.mockResolvedValue({ userId: "user_123" } as unknown as AuthResult);
     mockCreate.mockResolvedValue({ id: "cafe_1", slug: "brew-lab" });
     mockUserUpdate.mockResolvedValue({});
@@ -86,14 +91,12 @@ describe("createCafe", () => {
     expect(result.success).toBe(true);
     expect(mockCreate).toHaveBeenCalledOnce();
     expect(mockUserUpdate).toHaveBeenCalledWith({
-      where: { id: "user_123" },
+      where: { id: "user_123", role: { not: "ADMIN" } },
       data: { role: "CAFE" },
     });
-    expect(mockUpdate).toHaveBeenCalledWith({
-      where: { id: "cafe_1" },
-      data: { ownerId: "user_123" },
-    });
-    expect(mockRevalidatePath).toHaveBeenCalledWith("/cafes");
+    expect(ensureUserProfile).toHaveBeenCalledWith("user_123");
+    expect(mockCreate.mock.calls[0][0].data.ownerId).toBe("user_123");
+    expect(mockRevalidatePath).toHaveBeenCalledWith("/pl/admin/cafes");
   });
 
   it("creates PENDING cafe as suggestion, no owner, revalidates /admin/cafes", async () => {
@@ -114,7 +117,7 @@ describe("createCafe", () => {
       })
     );
     expect(mockUserUpdate).not.toHaveBeenCalled();
-    expect(mockRevalidatePath).toHaveBeenCalledWith("/admin/cafes");
+    expect(mockRevalidatePath).toHaveBeenCalledWith("/pl/admin/cafes");
   });
 
   it("stores parsed openingHours JSON", async () => {
@@ -143,7 +146,7 @@ describe("createCafe", () => {
     expect(mockCreate).toHaveBeenCalledWith(
       expect.objectContaining({
         data: expect.objectContaining({
-          services: ["Wi-Fi", "Workspace", "Dog friendly"],
+          services: ["wifi", "workspace", "dog_friendly"],
         }),
       })
     );
@@ -166,12 +169,12 @@ describe("verifyCafe", () => {
     expect(result.success).toBe(true);
     expect(mockUpdate).toHaveBeenCalledWith({
       where: { id: "cafe_1" },
-      data: { status: "VERIFIED", verifiedAt: expect.any(Date) },
-      select: { slug: true },
+      data: { status: "VERIFIED", verifiedAt: expect.any(Date), rejectedAt: null, rejectedReason: null },
+      select: { slug: true, name: true, email: true },
     });
-    expect(mockRevalidatePath).toHaveBeenCalledWith("/cafes");
-    expect(mockRevalidatePath).toHaveBeenCalledWith("/cafes/brew-lab");
-    expect(mockRevalidatePath).toHaveBeenCalledWith("/map");
+    expect(mockRevalidatePath).toHaveBeenCalledWith("/pl/cafes");
+    expect(mockRevalidatePath).toHaveBeenCalledWith("/pl/cafes/brew-lab");
+    expect(mockRevalidatePath).toHaveBeenCalledWith("/pl/map");
   });
 });
 
@@ -190,7 +193,7 @@ describe("rejectCafe", () => {
         rejectedAt: expect.any(Date),
         rejectedReason: "Incomplete information",
       },
-      select: { slug: true },
+      select: { slug: true, name: true, email: true },
     });
   });
 });

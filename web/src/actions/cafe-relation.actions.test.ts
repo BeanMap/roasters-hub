@@ -1,6 +1,6 @@
 import { describe, it, expect, vi, beforeEach } from "vitest";
 
-vi.mock("next/cache", () => ({ revalidatePath: vi.fn() }));
+vi.mock("next/cache", () => ({ revalidatePath: vi.fn(), revalidateTag: vi.fn() }));
 vi.mock("@/lib/db", () => ({
   db: {
     cafeRoasterRelation: { create: vi.fn(), delete: vi.fn() },
@@ -40,8 +40,8 @@ describe("addCafeRoasterRelation", () => {
     expect(mockCreate).toHaveBeenCalledWith({
       data: { cafeId: "cafe_1", roasterId: "roaster_1" },
     });
-    expect(mockRevalidatePath).toHaveBeenCalledWith("/cafes/brew-lab");
-    expect(mockRevalidatePath).toHaveBeenCalledWith("/roasters/rocket-roasters");
+    expect(mockRevalidatePath).toHaveBeenCalledWith("/pl/cafes/brew-lab");
+    expect(mockRevalidatePath).toHaveBeenCalledWith("/pl/roasters/rocket-roasters");
   });
 
   it("returns error when not cafe owner", async () => {

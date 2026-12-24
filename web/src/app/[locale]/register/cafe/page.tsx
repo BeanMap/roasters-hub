@@ -23,6 +23,7 @@ const SERVICE_GROUPS = Array.from(new Set(CAFE_SERVICES.map((s) => s.group)));
 
 export default function RegisterCafePage() {
   const t = useTranslations("register");
+  const tf = useTranslations("filters");
   const locale = useLocale();
   const { isSignedIn } = useAuth();
   const defaultCountry = getDefaultCountryFromLocale(locale);
@@ -53,17 +54,21 @@ export default function RegisterCafePage() {
   const [selectedServices, setSelectedServices] = useState<string[]>([]);
 
   useEffect(() => {
-    if (defaultCountry) return;
+    if (defaultCountry || form.country) return;
+    let cancelled = false;
     detectCountry().then((detected) => {
-      if (detected && !form.country) {
-        updateForm("country", detected.name);
-      }
+      if (cancelled || !detected) return;
+      updateForm("country", detected.name);
+      updateForm("countryCode", detected.code);
     });
-  }, [defaultCountry]);
+    return () => {
+      cancelled = true;
+    };
+  }, [defaultCountry, form.country, updateForm]);
 
   const steps = t.raw("stepsCafe") as string[];
 
-  const update = (field: string, value: string) =>
+  const update = (field: keyof typeof form, value: string) =>
     updateForm(field, value);
 
   const handleCountryChange = (name: string, code: string) => {
@@ -75,6 +80,25 @@ export default function RegisterCafePage() {
     setSelectedServices((prev) =>
       prev.includes(value) ? prev.filter((s) => s !== value) : [...prev, value]
     );
+  };
+
+  // Which step holds a field, to bring the visitor back to what needs fixing.
+  const FIELD_LABELS: Record<string, { label: string; step: number }> = {
+    name: { label: t("reviewName"), step: 0 },
+    country: { label: t("country"), step: 0 },
+    city: { label: t("city"), step: 0 },
+    address: { label: t("address"), step: 0 },
+    description: { label: t("description"), step: 0 },
+    email: { label: t("emailAddress"), step: 1 },
+    website: { label: t("websiteUrl"), step: 1 },
+    instagram: { label: t("instagramHandle"), step: 1 },
+    phone: { label: t("phone"), step: 1 },
+  };
+  const showErrors = (fieldErrors?: Record<string, string[]>) => {
+    const bad = Object.keys(fieldErrors ?? {}).flatMap((f) => FIELD_LABELS[f] ?? []);
+    if (bad.length === 0) return setError(t("submitError"));
+    setError(t("fixFields", { fields: bad.map((f) => f.label.replace(/\s*\*$/, "")).join(", ") }));
+    setStep(Math.min(...bad.map((f) => f.step)));
   };
 
   const handleSubmit = async () => {
@@ -106,7 +130,7 @@ export default function RegisterCafePage() {
       clearForm();
       setSubmitted(true);
     } else {
-      setError(result.error);
+      showErrors(result.fieldErrors);
     }
     setSubmitting(false);
   };
@@ -169,7 +193,7 @@ export default function RegisterCafePage() {
         <h1 className="font-headline text-4xl tracking-tight mb-8">{t("registerCafe")}</h1>
 
         {error && (
-          <div className="bg-error-container text-on-error-container rounded-xl p-4 mb-6 text-sm">
+          <div role="alert" className="bg-error-container text-on-error-container rounded-xl p-4 mb-6 text-sm">
             {error}
           </div>
         )}
@@ -177,17 +201,17 @@ export default function RegisterCafePage() {
         {step === 0 && (
           <div className="space-y-5">
             <div>
-              <label className="block text-sm font-medium mb-1">{t("cafeName")}</label>
-              <input
+              <label htmlFor="reg-name" className="block text-sm font-medium mb-1">{t("cafeName")}</label>
+              <input id="reg-name"
                 value={form.name}
                 onChange={(e) => update("name", e.target.value)}
-                className="w-full border border-outline/30 rounded-lg px-3 py-2 bg-surface text-sm focus:outline-none focus:ring-2 focus:ring-primary"
+                className="input-field"
                 placeholder={t("cafeNamePlaceholder")}
               />
             </div>
             <div>
-              <label className="block text-sm font-medium mb-1">{t("country")}</label>
-              <CountryAutocomplete
+              <label htmlFor="reg-country" className="block text-sm font-medium mb-1">{t("country")}</label>
+              <CountryAutocomplete id="reg-country"
                 value={form.country}
                 onChange={handleCountryChange}
                 locale={locale}
@@ -195,8 +219,8 @@ export default function RegisterCafePage() {
               />
             </div>
             <div>
-              <label className="block text-sm font-medium mb-1">{t("city")}</label>
-              <CityAutocomplete
+              <label htmlFor="reg-city" className="block text-sm font-medium mb-1">{t("city")}</label>
+              <CityAutocomplete id="reg-city"
                 value={form.city}
                 onChange={(v) => update("city", v)}
                 country={form.country}
@@ -205,8 +229,8 @@ export default function RegisterCafePage() {
             </div>
             <div className="grid grid-cols-3 gap-4">
               <div className="col-span-2">
-                <label className="block text-sm font-medium mb-1">{t("address")}</label>
-                <AddressAutocomplete
+                <label htmlFor="reg-address" className="block text-sm font-medium mb-1">{t("address")} *</label>
+                <AddressAutocomplete id="reg-address"
                   value={form.address}
                   onChange={(v) => update("address", v)}
                   onCoordsChange={(lat, lng) => {
@@ -220,11 +244,11 @@ export default function RegisterCafePage() {
                 />
               </div>
               <div>
-                <label className="block text-sm font-medium mb-1">{t("streetNumber")}</label>
-                <input
+                <label htmlFor="reg-streetNumber" className="block text-sm font-medium mb-1">{t("streetNumber")}</label>
+                <input id="reg-streetNumber"
                   value={form.streetNumber}
                   onChange={(e) => update("streetNumber", e.target.value)}
-                  className="w-full border border-outline/30 rounded-lg px-3 py-2 bg-surface text-sm focus:outline-none focus:ring-2 focus:ring-primary"
+                  className="input-field"
                   placeholder="42"
                 />
               </div>
@@ -233,13 +257,13 @@ export default function RegisterCafePage() {
               <MiniMap lat={parseFloat(form.lat)} lng={parseFloat(form.lng)} />
             )}
             <div>
-              <label className="block text-sm font-medium mb-1">{t("description")}</label>
-              <textarea
+              <label htmlFor="reg-description" className="block text-sm font-medium mb-1">{t("description")}</label>
+              <textarea id="reg-description"
                 value={form.description}
                 onChange={(e) => update("description", e.target.value)}
                 rows={4}
                 maxLength={2000}
-                className="w-full border border-outline/30 rounded-lg px-3 py-2 bg-surface text-sm focus:outline-none focus:ring-2 focus:ring-primary resize-none"
+                className="input-field resize-none"
                 placeholder={t("descriptionPlaceholderCafe")}
               />
             </div>
@@ -249,39 +273,39 @@ export default function RegisterCafePage() {
         {step === 1 && (
           <div className="space-y-5">
             <div>
-              <label className="block text-sm font-medium mb-1">{t("emailAddress")}</label>
-              <input
+              <label htmlFor="reg-email" className="block text-sm font-medium mb-1">{t("emailAddress")}</label>
+              <input id="reg-email"
                 value={form.email}
                 onChange={(e) => update("email", e.target.value)}
                 type="email"
-                className="w-full border border-outline/30 rounded-lg px-3 py-2 bg-surface text-sm focus:outline-none focus:ring-2 focus:ring-primary"
+                className="input-field"
                 placeholder={t("cafeEmailPlaceholder")}
               />
             </div>
             <div>
-              <label className="block text-sm font-medium mb-1">{t("websiteUrl")}</label>
-              <input
+              <label htmlFor="reg-website" className="block text-sm font-medium mb-1">{t("websiteUrl")}</label>
+              <input id="reg-website"
                 value={form.website}
                 onChange={(e) => update("website", e.target.value)}
-                className="w-full border border-outline/30 rounded-lg px-3 py-2 bg-surface text-sm focus:outline-none focus:ring-2 focus:ring-primary"
+                className="input-field"
                 placeholder={t("cafeWebsitePlaceholder")}
               />
             </div>
             <div>
-              <label className="block text-sm font-medium mb-1">{t("instagramHandle")}</label>
-              <input
+              <label htmlFor="reg-instagram" className="block text-sm font-medium mb-1">{t("instagramHandle")}</label>
+              <input id="reg-instagram"
                 value={form.instagram}
                 onChange={(e) => update("instagram", e.target.value)}
-                className="w-full border border-outline/30 rounded-lg px-3 py-2 bg-surface text-sm focus:outline-none focus:ring-2 focus:ring-primary"
+                className="input-field"
                 placeholder={t("cafeInstagramPlaceholder")}
               />
             </div>
             <div>
-              <label className="block text-sm font-medium mb-1">{t("phone")}</label>
-              <input
+              <label htmlFor="reg-phone" className="block text-sm font-medium mb-1">{t("phone")}</label>
+              <input id="reg-phone"
                 value={form.phone}
                 onChange={(e) => update("phone", e.target.value)}
-                className="w-full border border-outline/30 rounded-lg px-3 py-2 bg-surface text-sm focus:outline-none focus:ring-2 focus:ring-primary"
+                className="input-field"
                 placeholder={t("phonePlaceholder")}
               />
             </div>
@@ -298,7 +322,7 @@ export default function RegisterCafePage() {
                   const services = CAFE_SERVICES.filter((s) => s.group === group);
                   return (
                     <div key={group}>
-                      <p className="text-xs font-semibold text-on-surface-variant mb-2">{group}</p>
+                      <p className="text-xs font-semibold text-on-surface-variant mb-2">{tf(`amenityGroup.${group}`)}</p>
                       <div className="flex flex-wrap gap-2">
                         {services.map((service) => {
                           const checked = selectedServices.includes(service.value);
@@ -313,7 +337,7 @@ export default function RegisterCafePage() {
                                   : "border-outline/30 text-on-surface-variant hover:border-outline hover:text-on-surface"
                               }`}
                             >
-                              {service.label}
+                              {tf(`amenity.${service.value}`)}
                             </button>
                           );
                         })}
@@ -333,21 +357,20 @@ export default function RegisterCafePage() {
                 [
                   [t("reviewName"), form.name],
                   [t("reviewLocation"), `${form.city}, ${form.country}`],
-                  form.address ? [t("address"), form.address] : null,
+                  form.address ? [t("address"), [form.address, form.streetNumber].filter(Boolean).join(" ")] : null,
                   form.description ? [t("description"), form.description] : null,
                   form.phone ? [t("phone"), form.phone] : null,
                   form.email ? [t("emailAddress"), form.email] : null,
                   form.website ? [t("reviewWebsite"), form.website] : null,
                   form.instagram ? [t("reviewInstagram"), form.instagram] : null,
-                  (form.lat || form.lng) ? [t("coordinates"), `${form.lat}, ${form.lng}`] : null,
-                  selectedServices.length > 0 ? [t("amenitiesServices"), selectedServices.join(", ")] : null,
+                  selectedServices.length > 0 ? [t("amenitiesServices"), selectedServices.map((s) => tf(`amenity.${s}` as "amenity.wifi")).join(", ")] : null,
                 ] as ([string, string] | null)[]
               )
                 .filter((item): item is [string, string] => item !== null)
                 .map(([label, value]) => (
-                  <div key={label} className="flex justify-between">
+                  <div key={label} className="flex justify-between gap-6">
                     <span className="text-on-surface-variant/60">{label}</span>
-                    <span className="font-medium text-right max-w-[60%] truncate">{value}</span>
+                    <span className="font-medium text-right break-words min-w-0">{value}</span>
                   </div>
                 ))}
             </div>
@@ -462,6 +485,8 @@ export default function RegisterCafePage() {
           </div>
         )}
 
+        {step === 0 && <p className="mt-6 text-sm text-on-surface-variant">{t("requiredHint")}</p>}
+
         <div className="flex justify-between mt-10">
           {step > 0 ? (
             <button
@@ -477,8 +502,7 @@ export default function RegisterCafePage() {
             <button
               onClick={() => setStep((s) => s + 1)}
               disabled={
-                (step === 0 && (!form.name || !form.city || !form.country)) ||
-                (step === 1 && !form.address)
+                step === 0 && (!form.name.trim() || !form.city.trim() || !form.country || form.address.trim().length < 3)
               }
               className="bg-primary text-on-primary px-6 py-2.5 rounded-lg text-sm font-medium hover:bg-primary/90 disabled:opacity-40 transition-colors"
             >

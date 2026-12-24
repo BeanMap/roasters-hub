@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest";
+import { COUNTRIES } from "@/lib/countries";
 import { normalizeLocation, normalizeLocationPatch, resolveCountryCode } from "@/lib/country-codes";
 
 describe("resolveCountryCode", () => {
@@ -11,6 +12,11 @@ describe("resolveCountryCode", () => {
     expect(resolveCountryCode("Atlantis")).toBe("");
     expect(resolveCountryCode("")).toBe("");
   });
+});
+
+it("resolves every country offered by the forms, in all three languages", () => {
+  const broken = COUNTRIES.flatMap((c) => [c.en, c.pl, c.de].filter((name) => resolveCountryCode(name) !== c.code));
+  expect(broken).toEqual([]);
 });
 
 describe("normalizeLocation", () => {

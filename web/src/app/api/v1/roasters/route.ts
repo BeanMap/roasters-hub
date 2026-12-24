@@ -16,8 +16,8 @@ export async function GET(request: Request) {
 
   const { searchParams } = new URL(request.url);
   const country = searchParams.get("country");
-  const limit = Math.min(Number(searchParams.get("limit")) || 50, 100);
-  const offset = Number(searchParams.get("offset")) || 0;
+  const limit = Math.min(Math.max(Math.trunc(Number(searchParams.get("limit"))) || 50, 1), 100);
+  const offset = Math.max(Math.trunc(Number(searchParams.get("offset"))) || 0, 0);
 
   const where = {
     status: "VERIFIED" as const,

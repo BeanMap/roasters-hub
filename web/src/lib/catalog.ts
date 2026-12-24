@@ -43,7 +43,7 @@ export function parseCatalogParams(sp: SearchParams) {
       : sortAlias[sortRaw ?? ""] ?? "recommended";
 
   return {
-    page: Math.max(1, Number(stringParam(sp, "page")) || 1),
+    page: Math.min(Math.max(1, Math.trunc(Number(stringParam(sp, "page"))) || 1), 10_000),
     q: stringParam(sp, "q"),
     country: stringParam(sp, "country"),
     city: stringParam(sp, "city"),

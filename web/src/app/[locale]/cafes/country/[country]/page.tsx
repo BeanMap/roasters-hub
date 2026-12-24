@@ -1,11 +1,12 @@
 import { Link } from "@/i18n/navigation";
 import { notFound } from "next/navigation";
-import { getTranslations } from "next-intl/server";
+import { getTranslations, setRequestLocale } from "next-intl/server";
 import { Header } from "@/components/shared/Header";
 import { Footer } from "@/components/shared/Footer";
 import { CafeCard } from "@/components/cafes/CafeCard";
 import { ItemListJsonLd } from "@/components/shared/JsonLd";
 import { db } from "@/lib/db";
+import { countryLabel } from "@/lib/countries";
 import { buildAlternates, buildOpenGraph, buildCanonical, seoKeywords } from "@/lib/seo";
 import type { Metadata } from "next";
 import { cityUrlSlug } from "@/lib/catalog";
@@ -32,6 +33,7 @@ export async function generateMetadata({
   params: Promise<{ country: string; locale: string }>;
 }): Promise<Metadata> {
   const { country, locale } = await params;
+  setRequestLocale(locale);
   const t = await getTranslations({ locale, namespace: "profiles" });
   const row = await db.cafe.findFirst({
     where: { countryCode: country, status: "VERIFIED" },
@@ -45,8 +47,8 @@ export async function generateMetadata({
       alternates: buildAlternates(locale, `/cafes/country/${country}`),
     };
   }
-  const title = t("countryCafesTitle", { country: row.country });
-  const description = t("countryCafesDescription", { country: row.country });
+  const title = t("countryCafesTitle", { country: countryLabel(country, locale, row.country) });
+  const description = t("countryCafesDescription", { country: countryLabel(country, locale, row.country) });
   return {
     title,
     description,
@@ -62,6 +64,7 @@ export default async function CafeCountryPage({
   params: Promise<{ country: string; locale: string }>;
 }) {
   const { country, locale } = await params;
+  setRequestLocale(locale);
   const t = await getTranslations({ locale, namespace: "profiles" });
 
   const [cafes, cityRows] = await Promise.all([
@@ -91,7 +94,7 @@ export default async function CafeCountryPage({
 
   if (cafes.length === 0) notFound();
 
-  const countryName = cafes[0].country;
+  const countryName = countryLabel(country, locale, cafes[0].country);
 
   const cafeIds = cafes.map((c) => c.id);
   const ratingAggs = cafeIds.length > 0

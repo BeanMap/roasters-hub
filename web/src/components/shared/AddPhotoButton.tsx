@@ -70,7 +70,7 @@ export function AddPhotoButton({ entityType, entityId }: AddPhotoButtonProps) {
               d="M12 4v16m8-8H4"
             />
           </svg>
-          Add Photo
+          {t("addPhoto")}
         </button>
         {info && (
           <span className="text-xs text-on-surface-variant/60">
@@ -78,7 +78,7 @@ export function AddPhotoButton({ entityType, entityId }: AddPhotoButtonProps) {
           </span>
         )}
         {limitReached && (
-          <span className="text-xs text-red-500">Limit reached</span>
+          <span className="text-xs text-red-500">{t("photoLimit")}</span>
         )}
       </div>
       {showModal && (

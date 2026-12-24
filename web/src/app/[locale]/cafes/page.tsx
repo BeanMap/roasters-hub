@@ -8,6 +8,7 @@ import { CatalogFilters, type Facet } from "@/components/shared/CatalogFilters";
 import { CatalogToolbar } from "@/components/shared/CatalogToolbar";
 import type { ActiveFilter } from "@/components/shared/ActiveFilters";
 import { AmenityIcon } from "@/components/cafes/AmenityIcon";
+import { amenityQueryValues } from "@/lib/amenities";
 import { CAFE_SERVICES } from "@/constants/cafe-services";
 import { CAFE_STYLE_TO_SERVING, commonOrderBy, commonWhere, listParam, parseCatalogParams, buildLocations, cityVariantsFor } from "@/lib/catalog";
 import { ItemListJsonLd } from "@/components/shared/JsonLd";
@@ -68,7 +69,7 @@ export default async function CafesPage({
     status: "VERIFIED",
     ...commonWhere({ q, country, city, cityVariants }),
     ...(serving.length > 0 && { serving: { hasSome: serving } }),
-    ...(amenities.length > 0 && { services: { hasSome: amenities } }),
+    ...(amenities.length > 0 && { services: { hasSome: amenityQueryValues(amenities) } }),
   };
 
   const orderBy = commonOrderBy(sort);

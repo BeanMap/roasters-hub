@@ -1,3 +1,5 @@
+import { foldText } from "@/lib/catalog";
+
 export interface Country {
   code: string;
   en: string;
@@ -100,14 +102,26 @@ export function getCountryName(code: string, locale: string): string {
   return c.en;
 }
 
+/** Localized country name; falls back to the stored one when the code is unknown. */
+export function countryLabel(code: string | null | undefined, locale: string, fallback = ""): string {
+  const name = getCountryName((code ?? "").toUpperCase(), locale);
+  return name && name !== (code ?? "").toUpperCase() ? name : fallback || name;
+}
+
+/** Coffee origins are stored under their English country name ("Ethiopia"). */
+export function originLabel(origin: string, locale: string): string {
+  const c = COUNTRIES.find((x) => x.en === origin);
+  return c ? getCountryName(c.code, locale) : origin;
+}
+
 export function searchCountries(query: string, _locale: string): Country[] {
-  const q = query.toLowerCase().trim();
+  const q = foldText(query);
   if (!q) return COUNTRIES.slice(0, 10);
   return COUNTRIES.filter(
     (c) =>
-      c.en.toLowerCase().includes(q) ||
-      c.pl.toLowerCase().includes(q) ||
-      c.de.toLowerCase().includes(q) ||
+      foldText(c.en).includes(q) ||
+      foldText(c.pl).includes(q) ||
+      foldText(c.de).includes(q) ||
       c.code.toLowerCase() === q,
   ).slice(0, 15);
 }

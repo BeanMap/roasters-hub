@@ -2,7 +2,7 @@
 
 import { normalizeLocation } from '@/lib/country-codes'
 
-import { revalidatePath } from 'next/cache'
+import { revalidateLocalized } from "@/lib/revalidate-localized";
 import { db } from '@/lib/db'
 import { requireAdmin } from '@/lib/auth'
 import { generateUniqueSlug, generateUniqueCafeSlug } from '@/lib/slug'
@@ -104,11 +104,11 @@ export async function bulkApplyByConfidence(
       total += entityProposals.length;
     }
 
-    revalidatePath("/cafes");
-    revalidatePath("/roasters");
-    revalidatePath("/map");
-    revalidatePath(`/admin/enrichment/${runId}`);
-    revalidatePath("/admin/enrichment");
+    revalidateLocalized("/cafes");
+    revalidateLocalized("/roasters");
+    revalidateLocalized("/map");
+    revalidateLocalized(`/admin/enrichment/${runId}`);
+    revalidateLocalized("/admin/enrichment");
 
     return { success: true, data: { applied: total } };
   } catch (err) {
@@ -291,11 +291,11 @@ export async function applyEnrichmentRun(runId: string): Promise<ActionResult<{ 
     }
 
     // Revalidate affected paths
-    revalidatePath('/roasters')
-    revalidatePath('/cafes')
-    revalidatePath('/admin/enrichment')
-    revalidatePath('/admin')
-    revalidatePath('/map')
+    revalidateLocalized('/roasters')
+    revalidateLocalized('/cafes')
+    revalidateLocalized('/admin/enrichment')
+    revalidateLocalized('/admin')
+    revalidateLocalized('/map')
 
     return { success: true, data: { applied } }
   } catch (error) {
@@ -312,10 +312,10 @@ export async function markEntityInactive(
     await requireAdmin()
     if (entityType === 'ROASTER') {
       await db.roaster.update({ where: { id: entityId }, data: { status: 'INACTIVE' } })
-      revalidatePath('/roasters')
+      revalidateLocalized('/roasters')
     } else {
       await db.cafe.update({ where: { id: entityId }, data: { status: 'REJECTED' } })
-      revalidatePath('/cafes')
+      revalidateLocalized('/cafes')
     }
     return { success: true, data: undefined }
   } catch (error) {

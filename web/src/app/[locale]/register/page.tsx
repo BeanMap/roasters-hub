@@ -10,6 +10,7 @@ import { ROAST_STYLES, CERTIFICATIONS, CERTIFICATION_LABELS, ORIGINS } from "@/t
 import { createRoasterRegistration } from "@/actions/roaster.actions";
 import { getDefaultCountryFromLocale } from "@/lib/default-country";
 import { detectCountry } from "@/actions/geo.actions";
+import { originLabel } from "@/lib/countries";
 import { usePersistedForm } from "@/lib/use-persisted-form";
 import { OpeningHoursPicker } from "@/components/shared/OpeningHoursPicker";
 import { AddressAutocomplete } from "@/components/shared/AddressAutocomplete";
@@ -21,6 +22,7 @@ import { EMPTY_OPENING_HOURS, type OpeningHours } from "@/types/opening-hours";
 
 export default function RegisterPage() {
   const t = useTranslations("register");
+  const tf = useTranslations("filters");
   const locale = useLocale();
   const { isSignedIn } = useAuth();
   const defaultCountry = getDefaultCountryFromLocale(locale);
@@ -54,17 +56,21 @@ export default function RegisterPage() {
   const [hours, setHours] = useState<OpeningHours>(EMPTY_OPENING_HOURS);
 
   useEffect(() => {
-    if (defaultCountry) return;
+    if (defaultCountry || form.country) return;
+    let cancelled = false;
     detectCountry().then((detected) => {
-      if (detected && !form.country) {
-        updateForm("country", detected.name);
-      }
+      if (cancelled || !detected) return;
+      updateForm("country", detected.name);
+      updateForm("countryCode", detected.code);
     });
-  }, [defaultCountry]);
+    return () => {
+      cancelled = true;
+    };
+  }, [defaultCountry, form.country, updateForm]);
 
   const steps = t.raw("stepsRoaster") as string[];
 
-  const updateField = (field: string, value: string | string[]) => {
+  const updateField = (field: keyof typeof form, value: string | string[]) => {
     updateForm(field, value);
   };
 
@@ -79,6 +85,25 @@ export default function RegisterPage() {
       ? current.filter((v) => v !== value)
       : [...current, value];
     updateForm(field, next);
+  };
+
+  // Which step holds a field, to bring the visitor back to what needs fixing.
+  const FIELD_LABELS: Record<string, { label: string; step: number }> = {
+    name: { label: t("reviewName"), step: 0 },
+    country: { label: t("country"), step: 0 },
+    city: { label: t("city"), step: 0 },
+    address: { label: t("address"), step: 0 },
+    description: { label: t("description"), step: 0 },
+    website: { label: t("websiteUrl"), step: 1 },
+    shopUrl: { label: t("shopUrl"), step: 1 },
+    instagram: { label: t("instagramHandle"), step: 1 },
+    email: { label: t("emailAddress"), step: 1 },
+  };
+  const showErrors = (fieldErrors?: Record<string, string[]>) => {
+    const bad = Object.keys(fieldErrors ?? {}).flatMap((f) => FIELD_LABELS[f] ?? []);
+    if (bad.length === 0) return setError(t("submitError"));
+    setError(t("fixFields", { fields: bad.map((f) => f.label.replace(/\s*\*$/, "")).join(", ") }));
+    setStep(Math.min(...bad.map((f) => f.step)));
   };
 
   const handleSubmit = async () => {
@@ -113,7 +138,7 @@ export default function RegisterPage() {
     const result = await createRoasterRegistration(formData);
 
     if (!result.success) {
-      setError(result.error);
+      showErrors(result.fieldErrors);
       setSubmitting(false);
       return;
     }
@@ -181,13 +206,19 @@ export default function RegisterPage() {
           ))}
         </div>
 
+        {error && (
+          <div role="alert" className="bg-error-container text-on-error-container px-4 py-3 rounded-xl text-sm mb-8">
+            {error}
+          </div>
+        )}
+
         {/* Step 1: Basic Info */}
         {step === 0 && (
           <div className="space-y-8">
             <h2 className="font-headline text-3xl font-bold">{t("step1RoasterTitle")}</h2>
             <div>
-              <label className="block text-sm font-medium mb-2">{t("roasteryName")}</label>
-              <input
+              <label htmlFor="reg-name" className="block text-sm font-medium mb-2">{t("roasteryName")}</label>
+              <input id="reg-name"
                 type="text" required
                 value={form.name}
                 onChange={(e) => updateField("name", e.target.value)}
@@ -196,8 +227,8 @@ export default function RegisterPage() {
               />
             </div>
             <div>
-              <label className="block text-sm font-medium mb-2">{t("country")}</label>
-              <CountryAutocomplete
+              <label htmlFor="reg-country" className="block text-sm font-medium mb-2">{t("country")}</label>
+              <CountryAutocomplete id="reg-country"
                 value={form.country}
                 onChange={handleCountryChange}
                 locale={locale}
@@ -205,8 +236,8 @@ export default function RegisterPage() {
               />
             </div>
             <div>
-              <label className="block text-sm font-medium mb-2">{t("city")}</label>
-              <CityAutocomplete
+              <label htmlFor="reg-city" className="block text-sm font-medium mb-2">{t("city")}</label>
+              <CityAutocomplete id="reg-city"
                 value={form.city}
                 onChange={(v) => updateField("city", v)}
                 country={form.country}
@@ -215,22 +246,23 @@ export default function RegisterPage() {
             </div>
             <div className="grid grid-cols-3 gap-4">
               <div className="col-span-2">
-                <label className="block text-sm font-medium mb-2">{t("address")}</label>
-                <AddressAutocomplete
+                <label htmlFor="reg-address" className="block text-sm font-medium mb-2">{t("address")}</label>
+                <AddressAutocomplete id="reg-address"
                   value={form.address}
                   onChange={(v) => updateField("address", v)}
                   onCoordsChange={(lat, lng) => {
                     updateField("lat", String(lat));
                     updateField("lng", String(lng));
                   }}
+                  onStreetNumberChange={(n) => updateField("streetNumber", n)}
                   city={form.city}
                   country={form.country}
                   placeholder={t("addressPlaceholder")}
                 />
               </div>
               <div>
-                <label className="block text-sm font-medium mb-2">{t("streetNumber")}</label>
-                <input
+                <label htmlFor="reg-streetNumber" className="block text-sm font-medium mb-2">{t("streetNumber")}</label>
+                <input id="reg-streetNumber"
                   value={form.streetNumber}
                   onChange={(e) => updateField("streetNumber", e.target.value)}
                   className="input-field"
@@ -242,10 +274,10 @@ export default function RegisterPage() {
               <MiniMap lat={parseFloat(form.lat)} lng={parseFloat(form.lng)} />
             )}
             <div>
-              <label className="block text-sm font-medium mb-2">
+              <label htmlFor="reg-description" className="block text-sm font-medium mb-2">
                 {t("description")} <span className="text-on-surface-variant font-normal">{t("descriptionCounter", { count: form.description.length })}</span>
               </label>
-              <textarea
+              <textarea id="reg-description"
                 rows={5}
                 value={form.description}
                 onChange={(e) => updateField("description", e.target.value.slice(0, 2000))}
@@ -253,10 +285,11 @@ export default function RegisterPage() {
                 placeholder={t("descriptionPlaceholderRoaster")}
               />
             </div>
+            <p className="text-sm text-on-surface-variant">{t("requiredHint")}</p>
             <div className="flex justify-end">
               <button
                 onClick={() => setStep(1)}
-                disabled={!form.name || !form.country || !form.city}
+                disabled={!form.name.trim() || !form.country || !form.city.trim()}
                 className="bg-primary text-on-primary px-8 py-3 rounded-lg font-medium hover:opacity-90 transition-all disabled:opacity-50 disabled:cursor-not-allowed"
               >
                 {t("continue")}
@@ -271,20 +304,20 @@ export default function RegisterPage() {
             <h2 className="font-headline text-3xl font-bold">{t("step2RoasterTitle")}</h2>
             <p className="text-on-surface-variant text-sm">{t("step2RoasterSubtitle")}</p>
             <div>
-              <label className="block text-sm font-medium mb-2">{t("websiteUrl")}</label>
-              <input type="url" value={form.website} onChange={(e) => updateField("website", e.target.value)} className="input-field" placeholder={t("websitePlaceholder")} />
+              <label htmlFor="reg-website" className="block text-sm font-medium mb-2">{t("websiteUrl")}</label>
+              <input id="reg-website" type="text" inputMode="url" value={form.website} onChange={(e) => updateField("website", e.target.value)} className="input-field" placeholder={t("websitePlaceholder")} />
             </div>
             <div>
-              <label className="block text-sm font-medium mb-2">{t("shopUrl")}</label>
-              <input type="url" value={form.shopUrl} onChange={(e) => updateField("shopUrl", e.target.value)} className="input-field" placeholder={t("shopPlaceholder")} />
+              <label htmlFor="reg-shopUrl" className="block text-sm font-medium mb-2">{t("shopUrl")}</label>
+              <input id="reg-shopUrl" type="text" inputMode="url" value={form.shopUrl} onChange={(e) => updateField("shopUrl", e.target.value)} className="input-field" placeholder={t("shopPlaceholder")} />
             </div>
             <div>
-              <label className="block text-sm font-medium mb-2">{t("instagramHandle")}</label>
-              <input type="text" value={form.instagram} onChange={(e) => updateField("instagram", e.target.value)} className="input-field" placeholder={t("instagramPlaceholder")} />
+              <label htmlFor="reg-instagram" className="block text-sm font-medium mb-2">{t("instagramHandle")}</label>
+              <input id="reg-instagram" type="text" value={form.instagram} onChange={(e) => updateField("instagram", e.target.value)} className="input-field" placeholder={t("instagramPlaceholder")} />
             </div>
             <div>
-              <label className="block text-sm font-medium mb-2">{t("emailAddress")}</label>
-              <input type="email" value={form.email} onChange={(e) => updateField("email", e.target.value)} className="input-field" placeholder={t("emailPlaceholder")} />
+              <label htmlFor="reg-email" className="block text-sm font-medium mb-2">{t("emailAddress")}</label>
+              <input id="reg-email" type="email" value={form.email} onChange={(e) => updateField("email", e.target.value)} className="input-field" placeholder={t("emailPlaceholder")} />
             </div>
             <div className="flex justify-between">
               <button onClick={() => setStep(0)} className="text-on-surface-variant hover:text-on-surface transition-colors px-4 py-3">{t("back")}</button>
@@ -311,7 +344,7 @@ export default function RegisterPage() {
                       : "px-4 py-1.5 rounded-full bg-surface-container-high text-on-surface-variant text-xs hover:bg-surface-variant transition-colors"
                     }
                   >
-                    {origin}
+                    {originLabel(origin, locale)}
                   </button>
                 ))}
               </div>
@@ -330,7 +363,7 @@ export default function RegisterPage() {
                       : "px-4 py-2 rounded-lg bg-surface-container-high text-on-surface-variant text-sm hover:bg-surface-variant transition-colors"
                     }
                   >
-                    {style}
+                    {tf(`style.${style}`)}
                   </button>
                 ))}
               </div>
@@ -464,12 +497,6 @@ export default function RegisterPage() {
               </label>
               </SignedIn>
             </div>
-
-            {error && (
-              <div className="bg-red-50 text-red-700 px-4 py-3 rounded-lg text-sm">
-                {error}
-              </div>
-            )}
 
             <div className="flex justify-between pt-4">
               <button onClick={() => setStep(1)} className="text-on-surface-variant hover:text-on-surface transition-colors px-4 py-3">{t("back")}</button>

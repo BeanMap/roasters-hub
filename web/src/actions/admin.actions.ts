@@ -1,13 +1,13 @@
 "use server";
 
 import { normalizeLocationPatch } from "@/lib/country-codes";
-import { revalidatePath } from "next/cache";
+import { revalidateLocalized } from "@/lib/revalidate-localized";
 import { db } from "@/lib/db";
 import { requireAdmin } from "@/lib/auth";
 import type { ActionResult } from "@/types/actions";
 import {
-  sendRoasterVerifiedEmail,
-  sendRoasterRejectedEmail,
+  sendListingVerifiedEmail,
+  sendListingRejectedEmail,
 } from "@/lib/email";
 
 export async function verifyRoaster(
@@ -27,17 +27,18 @@ export async function verifyRoaster(
       select: { slug: true, name: true, email: true },
     });
 
-    revalidatePath("/");
-    revalidatePath("/roasters");
-    revalidatePath(`/roasters/${roaster.slug}`);
-    revalidatePath("/admin/pending");
-    revalidatePath("/admin");
-    revalidatePath("/admin/roasters");
-    revalidatePath("/admin/activity");
-    revalidatePath("/map");
+    revalidateLocalized("/");
+    revalidateLocalized("/roasters");
+    revalidateLocalized(`/roasters/${roaster.slug}`);
+    revalidateLocalized("/admin/pending");
+    revalidateLocalized("/admin");
+    revalidateLocalized("/admin/roasters");
+    revalidateLocalized("/admin/activity");
+    revalidateLocalized("/map");
 
     if (roaster.email) {
-      sendRoasterVerifiedEmail({
+      await sendListingVerifiedEmail({
+        kind: "roaster",
         email: roaster.email,
         name: roaster.name,
         slug: roaster.slug,
@@ -71,17 +72,18 @@ export async function rejectRoaster(
       select: { slug: true, name: true, email: true },
     });
 
-    revalidatePath("/");
-    revalidatePath("/roasters");
-    revalidatePath(`/roasters/${roaster.slug}`);
-    revalidatePath("/admin/pending");
-    revalidatePath("/admin");
-    revalidatePath("/admin/roasters");
-    revalidatePath("/admin/activity");
-    revalidatePath("/map");
+    revalidateLocalized("/");
+    revalidateLocalized("/roasters");
+    revalidateLocalized(`/roasters/${roaster.slug}`);
+    revalidateLocalized("/admin/pending");
+    revalidateLocalized("/admin");
+    revalidateLocalized("/admin/roasters");
+    revalidateLocalized("/admin/activity");
+    revalidateLocalized("/map");
 
     if (roaster.email) {
-      sendRoasterRejectedEmail({
+      await sendListingRejectedEmail({
+        kind: "roaster",
         email: roaster.email,
         name: roaster.name,
         reason,
@@ -149,10 +151,12 @@ export async function adminUpdateRoaster(
       data: { ...normalizeLocationPatch(rest), ...openingHoursUpdate, ...ownerUpdate, updatedAt: new Date() } as Parameters<typeof db.roaster.update>[0]["data"],
       select: { slug: true },
     });
-    revalidatePath("/admin/roasters");
-    revalidatePath(`/admin/roasters/${roasterId}`);
-    revalidatePath(`/roasters/${roaster.slug}`);
-    revalidatePath("/roasters");
+    revalidateLocalized("/admin/roasters");
+    revalidateLocalized(`/admin/roasters/${roasterId}`);
+    revalidateLocalized(`/roasters/${roaster.slug}`);
+    revalidateLocalized("/roasters");
+    revalidateLocalized("/map");
+    revalidateLocalized("/");
     return { success: true, data: { slug: roaster.slug } };
   } catch (error) {
     console.error("[adminUpdateRoaster]", error);

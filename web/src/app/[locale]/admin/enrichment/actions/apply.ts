@@ -4,7 +4,7 @@ import { normalizeLocation, normalizeLocationPatch } from "@/lib/country-codes";
 
 import { db } from "@/lib/db";
 import { requireAdmin } from "@/lib/auth";
-import { revalidatePath } from "next/cache";
+import { revalidateLocalized } from "@/lib/revalidate-localized";
 import type { ActionResult } from "@/types/actions";
 
 interface ApplyEntityParams {
@@ -74,8 +74,8 @@ export async function applyEntityProposals(
             },
           });
         }
-        revalidatePath("/cafes");
-        revalidatePath("/map");
+        revalidateLocalized("/cafes");
+        revalidateLocalized("/map");
       } else if (entityType === "ROASTER") {
         if (entityId) {
           await db.roaster.update({ where: { id: entityId }, data: normalizeLocationPatch(fieldUpdates as { country?: string; countryCode?: string; city?: string }) });
@@ -101,8 +101,8 @@ export async function applyEntityProposals(
             },
           });
         }
-        revalidatePath("/roasters");
-        revalidatePath("/map");
+        revalidateLocalized("/roasters");
+        revalidateLocalized("/map");
       }
     }
 
@@ -114,8 +114,8 @@ export async function applyEntityProposals(
       });
     }
 
-    revalidatePath(`/admin/enrichment/${runId}`);
-    revalidatePath("/admin/enrichment");
+    revalidateLocalized(`/admin/enrichment/${runId}`);
+    revalidateLocalized("/admin/enrichment");
 
     return { success: true, data: { applied: proposals.length } };
   } catch (err) {

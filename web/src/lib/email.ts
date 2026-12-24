@@ -1,5 +1,6 @@
 import { Resend } from "resend";
 import { db } from "@/lib/db";
+import { buildUnsubscribeUrl } from "@/lib/unsubscribe";
 
 // Created lazily: `new Resend()` throws without an API key, which used to break
 // `next build` (page data collection) whenever RESEND_API_KEY was not set.
@@ -12,6 +13,16 @@ function getResend(): Resend {
 const fromEmail =
   process.env.RESEND_FROM_EMAIL || "Bean Map <noreply@beanmap.cafe>";
 
+const appUrl = () => process.env.NEXT_PUBLIC_APP_URL || "https://beanmap.pl";
+
+/** Names, cities and reasons are user input: escape them before they go into HTML. */
+export function escapeHtml(value: string): string {
+  return value.replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`);
+}
+
+/** Subject lines are plain text, but must stay on one line. */
+const oneLine = (value: string) => value.replace(/[\r\n]+/g, " ");
+
 /**
  * Send email via Resend. Logs errors but never throws —
  * email failures should not block server actions.
@@ -20,6 +31,7 @@ async function send(opts: {
   to: string;
   subject: string;
   html: string;
+  headers?: Record<string, string>;
 }): Promise<boolean> {
   if (!process.env.RESEND_API_KEY) {
     console.warn("[email] RESEND_API_KEY not set — skipping email");
@@ -32,6 +44,7 @@ async function send(opts: {
       to: opts.to,
       subject: opts.subject,
       html: opts.html,
+      headers: opts.headers,
     });
 
     if (error) {
@@ -46,9 +59,16 @@ async function send(opts: {
   }
 }
 
+export type ListingKind = "roaster" | "cafe";
+const KIND = {
+  roaster: { label: "roaster", publicPath: "/roasters", dashboard: "/dashboard/roaster", register: "/register", admin: "/admin/pending" },
+  cafe: { label: "café", publicPath: "/cafes", dashboard: "/dashboard/cafe", register: "/register/cafe", admin: "/admin/cafes" },
+} as const;
+
 // ── Admin notification: new registration ────────────────────────────────────
 
-export async function sendNewRegistrationNotification(roaster: {
+export async function sendNewRegistrationNotification(listing: {
+  kind: ListingKind;
   name: string;
   city: string;
   country: string;
@@ -58,78 +78,65 @@ export async function sendNewRegistrationNotification(roaster: {
     console.warn("[email] ADMIN_EMAIL not set — skipping admin notification");
     return;
   }
+  const kind = KIND[listing.kind];
 
   await send({
     to: adminEmail,
-    subject: `New roaster registration: ${roaster.name}`,
+    subject: oneLine(`New ${kind.label} registration: ${listing.name}`),
     html: `
-      <h2>New Roaster Registration</h2>
-      <p>A new roaster has registered and is awaiting verification:</p>
+      <h2>New ${kind.label.replace(/^./, (c) => c.toUpperCase())} Registration</h2>
+      <p>A new ${kind.label} has been submitted for verification:</p>
       <ul>
-        <li><strong>Name:</strong> ${roaster.name}</li>
-        <li><strong>City:</strong> ${roaster.city}</li>
-        <li><strong>Country:</strong> ${roaster.country}</li>
+        <li><strong>Name:</strong> ${escapeHtml(listing.name)}</li>
+        <li><strong>City:</strong> ${escapeHtml(listing.city)}</li>
+        <li><strong>Country:</strong> ${escapeHtml(listing.country)}</li>
       </ul>
-      <p>
-        <a href="${process.env.NEXT_PUBLIC_APP_URL || "https://beanmap-web.vercel.app"}/admin/pending">
-          Review in Admin Panel →
-        </a>
-      </p>
+      <p><a href="${appUrl()}${kind.admin}">Review in Admin Panel →</a></p>
     `,
   });
 }
 
-// ── Roaster notification: verified ──────────────────────────────────────────
+// ── Owner notification: verified ────────────────────────────────────────────
 
-export async function sendRoasterVerifiedEmail(roaster: {
+export async function sendListingVerifiedEmail(listing: {
+  kind: ListingKind;
   email: string;
   name: string;
   slug: string;
 }) {
-  const appUrl =
-    process.env.NEXT_PUBLIC_APP_URL || "https://beanmap-web.vercel.app";
-
+  const kind = KIND[listing.kind];
   await send({
-    to: roaster.email,
-    subject: `${roaster.name} is now live on Bean Map!`,
+    to: listing.email,
+    subject: oneLine(`${listing.name} is now live on Bean Map!`),
     html: `
-      <h2>Welcome to Bean Map, ${roaster.name}! ☕</h2>
-      <p>Great news — your roaster profile has been verified and is now live on Bean Map.</p>
-      <p>
-        <a href="${appUrl}/roasters/${roaster.slug}">View your profile →</a>
-      </p>
-      <p>
-        You can manage your profile from the
-        <a href="${appUrl}/dashboard/roaster">Roaster Dashboard</a>.
-      </p>
+      <h2>Welcome to Bean Map, ${escapeHtml(listing.name)}! ☕</h2>
+      <p>Great news — your ${kind.label} profile has been verified and is now live on Bean Map.</p>
+      <p><a href="${appUrl()}${kind.publicPath}/${listing.slug}">View your profile →</a></p>
+      <p>You can manage your profile from your <a href="${appUrl()}${kind.dashboard}">dashboard</a>.</p>
       <p>If you have any questions, just reply to this email.</p>
       <p>— The Bean Map Team</p>
     `,
   });
 }
 
-// ── Roaster notification: rejected ──────────────────────────────────────────
+// ── Owner notification: rejected ────────────────────────────────────────────
 
-export async function sendRoasterRejectedEmail(roaster: {
+export async function sendListingRejectedEmail(listing: {
+  kind: ListingKind;
   email: string;
   name: string;
   reason: string;
 }) {
+  const kind = KIND[listing.kind];
   await send({
-    to: roaster.email,
-    subject: `Update on your Bean Map registration — ${roaster.name}`,
+    to: listing.email,
+    subject: oneLine(`Update on your Bean Map registration — ${listing.name}`),
     html: `
       <h2>Registration Update</h2>
-      <p>Hi ${roaster.name},</p>
-      <p>Unfortunately, we were unable to verify your roaster profile at this time.</p>
-      <p><strong>Reason:</strong> ${roaster.reason}</p>
-      <p>
-        You're welcome to register again at
-        <a href="${process.env.NEXT_PUBLIC_APP_URL || "https://beanmap-web.vercel.app"}/register">
-          beanmap.cafe/register
-        </a>
-        once the issue is resolved.
-      </p>
+      <p>Hi ${escapeHtml(listing.name)},</p>
+      <p>Unfortunately, we were unable to verify your ${kind.label} profile at this time.</p>
+      <p><strong>Reason:</strong> ${escapeHtml(listing.reason)}</p>
+      <p>You're welcome to <a href="${appUrl()}${kind.register}">register again</a> once the issue is resolved.</p>
       <p>If you have questions, just reply to this email.</p>
       <p>— The Bean Map Team</p>
     `,
@@ -142,9 +149,6 @@ export async function sendNewsletterDigest(): Promise<{
   sent: number;
   failed: number;
 }> {
-  const appUrl =
-    process.env.NEXT_PUBLIC_APP_URL || "https://beanmap-web.vercel.app";
-
   // Fetch roasters verified in the last 7 days
   const oneWeekAgo = new Date();
   oneWeekAgo.setDate(oneWeekAgo.getDate() - 7);
@@ -169,7 +173,7 @@ export async function sendNewsletterDigest(): Promise<{
       ? newRoasters
           .map(
             (r: { name: string; slug: string; city: string; country: string }) =>
-              `<li><a href="${appUrl}/roasters/${r.slug}">${r.name}</a> — ${r.city}, ${r.country}</li>`,
+              `<li><a href="${appUrl()}/roasters/${r.slug}">${escapeHtml(r.name)}</a> — ${escapeHtml(r.city)}, ${escapeHtml(r.country)}</li>`,
           )
           .join("\n")
       : "<li>No new roasters this week — check back soon!</li>";
@@ -179,7 +183,7 @@ export async function sendNewsletterDigest(): Promise<{
       ? `${newRoasters.length} new roaster${newRoasters.length === 1 ? "" : "s"} on Bean Map this week`
       : "Your weekly Bean Map update";
 
-  const html = `
+  const htmlFor = (unsubscribeUrl: string) => `
     <h2>Weekly Bean Map Digest ☕</h2>
     ${
       newRoasters.length > 0
@@ -188,10 +192,11 @@ export async function sendNewsletterDigest(): Promise<{
     }
     <ul>${roasterListHtml}</ul>
     <p>We now have <strong>${totalRoasters}</strong> verified roasters from around the world.</p>
-    <p><a href="${appUrl}/roasters">Browse all roasters →</a></p>
+    <p><a href="${appUrl()}/roasters">Browse all roasters →</a></p>
     <hr />
     <p style="color: #888; font-size: 12px;">
       You're receiving this because you subscribed to the Bean Map newsletter.
+      <a href="${unsubscribeUrl}">Unsubscribe</a>
     </p>
   `;
 
@@ -204,7 +209,17 @@ export async function sendNewsletterDigest(): Promise<{
   let failed = 0;
 
   for (const sub of subscribers) {
-    const ok = await send({ to: sub.email, subject, html });
+    const unsubscribeUrl = buildUnsubscribeUrl(appUrl(), sub.email);
+    const ok = await send({
+      to: sub.email,
+      subject,
+      html: htmlFor(unsubscribeUrl),
+      // One-click unsubscribe (RFC 8058) — required by Gmail/Yahoo for bulk mail.
+      headers: {
+        "List-Unsubscribe": `<${unsubscribeUrl}>`,
+        "List-Unsubscribe-Post": "List-Unsubscribe=One-Click",
+      },
+    });
     if (ok) sent++;
     else failed++;
   }

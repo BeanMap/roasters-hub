@@ -2,8 +2,9 @@
 
 import { useState } from "react";
 import Image from "next/image";
-import { useRouter } from "next/navigation";
+import { useRouter } from "@/i18n/navigation";
 import { UploadButton } from "@/lib/uploadthing";
+import { useUploadContent } from "@/lib/use-upload-content";
 import { deleteImage, setPrimaryImage } from "@/actions/image.actions";
 import { useTranslations } from "next-intl";
 
@@ -28,7 +29,9 @@ export function DashboardGallery({
   maxImages,
 }: DashboardGalleryProps) {
   const router = useRouter();
+  const uploadContent = useUploadContent();
   const t = useTranslations("common");
+  const td = useTranslations("dashboard");
   const [loading, setLoading] = useState<string | null>(null);
   const [message, setMessage] = useState<{
     type: "success" | "error";
@@ -46,7 +49,7 @@ export function DashboardGallery({
       setMessage({ type: "success", text: t("imageDeleted") });
       router.refresh();
     } else {
-      setMessage({ type: "error", text: result.error });
+      setMessage({ type: "error", text: td("error") });
     }
     setLoading(null);
   };
@@ -58,17 +61,16 @@ export function DashboardGallery({
       setMessage({ type: "success", text: t("primaryImageUpdated") });
       router.refresh();
     } else {
-      setMessage({ type: "error", text: result.error });
+      setMessage({ type: "error", text: td("error") });
     }
     setLoading(null);
   };
 
   return (
-    <section className="bg-surface-container-lowest editorial-shadow rounded-2xl p-8 border border-outline-variant/10 mb-8">
-      <h2 className="font-headline text-2xl tracking-tight mb-2">{t("gallery")}</h2>
+    <section className="bg-surface-container-lowest rounded-2xl p-6 md:p-8 border border-outline-variant/60 mb-8">
+      <h2 className="text-2xl mb-2">{t("gallery")}</h2>
       <p className="text-sm text-on-surface-variant/60 mb-6">
-        {activeImages.length} / {maxImages} {t("galleryImages")}
-        {remaining > 0 && `${t("galleryYouCanAdd")} ${remaining} ${t("galleryMore")}`}
+        {t("galleryStatus", { used: activeImages.length, max: maxImages })}
       </p>
 
       {message && (
@@ -88,7 +90,7 @@ export function DashboardGallery({
           {images.map((img) => (
             <div
               key={img.id}
-              className="relative rounded-lg overflow-hidden border border-gray-200 group"
+              className="relative rounded-lg overflow-hidden border border-outline-variant group"
             >
               <div className="aspect-square relative">
                 <Image
@@ -102,22 +104,23 @@ export function DashboardGallery({
               </div>
               <div className="absolute top-1.5 left-1.5 right-1.5 flex items-center justify-between gap-2">
                 {img.status === "PENDING" && (
-                  <span className="bg-primary text-white text-[10px] px-1.5 py-0.5 rounded font-medium">
+                  <span className="bg-primary text-white text-xs px-2 py-1 rounded font-medium">
                     {t("awaitingApproval")}
                   </span>
                 )}
                 {img.isPrimary && (
-                  <span className="bg-green-600 text-white text-[10px] px-1.5 py-0.5 rounded font-medium">
+                  <span className="bg-green-600 text-white text-xs px-2 py-1 rounded font-medium">
                     {t("cover")}
                   </span>
                 )}
-                <div className="flex gap-1 ml-auto opacity-0 group-hover:opacity-100 transition-opacity">
+                <div className="flex gap-1 ml-auto ">
                   {img.status === "APPROVED" && !img.isPrimary && (
                     <button
                       onClick={() => handleSetPrimary(img.id)}
                       disabled={loading === img.id}
-                      className="bg-black/60 text-white text-[10px] px-1.5 py-0.5 rounded hover:bg-black/80 disabled:opacity-50"
+                      className="bg-black/60 text-white text-xs px-2 py-1 rounded hover:bg-black/80 disabled:opacity-50"
                       title={t("setAsCover")}
+                      aria-label={t("setAsCover")}
                     >
                       {loading === img.id ? "..." : "\u2605"}
                     </button>
@@ -125,8 +128,9 @@ export function DashboardGallery({
                   <button
                     onClick={() => handleDelete(img.id)}
                     disabled={loading === img.id}
-                    className="bg-red-600/80 text-white text-[10px] px-1.5 py-0.5 rounded hover:bg-red-700 disabled:opacity-50"
+                    className="bg-red-600/80 text-white text-xs px-2 py-1 rounded hover:bg-red-700 disabled:opacity-50"
                     title={t("delete")}
+                    aria-label={t("delete")}
                   >
                     {loading === img.id ? "..." : "\u2715"}
                   </button>
@@ -145,14 +149,15 @@ export function DashboardGallery({
               : t("addAnotherPhoto")}
           </p>
           <UploadButton
+            content={uploadContent}
             endpoint="userImage"
             input={{ entityType, entityId }}
             onClientUploadComplete={() => {
               setMessage({ type: "success", text: t("photoUploadedSubmitted") });
               router.refresh();
             }}
-            onUploadError={(error: Error) => {
-              setMessage({ type: "error", text: error.message });
+            onUploadError={() => {
+              setMessage({ type: "error", text: td("error") });
             }}
             appearance={{
               button:

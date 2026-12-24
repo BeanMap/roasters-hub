@@ -1,11 +1,12 @@
 import { Link } from "@/i18n/navigation";
 import { notFound } from "next/navigation";
-import { getTranslations } from "next-intl/server";
+import { getTranslations, setRequestLocale } from "next-intl/server";
 import { Header } from "@/components/shared/Header";
 import { Footer } from "@/components/shared/Footer";
 import { RoasterCard } from "@/components/roasters/RoasterCard";
 import { ItemListJsonLd } from "@/components/shared/JsonLd";
 import { db } from "@/lib/db";
+import { countryLabel } from "@/lib/countries";
 import { buildAlternates, buildOpenGraph, buildCanonical, seoKeywords } from "@/lib/seo";
 import type { Metadata } from "next";
 import { CARD_IMAGE } from "@/lib/card-image";
@@ -32,6 +33,7 @@ export async function generateMetadata({
   params: Promise<{ country: string; locale: string }>;
 }): Promise<Metadata> {
   const { country, locale } = await params;
+  setRequestLocale(locale);
   const t = await getTranslations({ locale, namespace: "profiles" });
   const row = await db.roaster.findFirst({
     where: { countryCode: country, status: "VERIFIED" },
@@ -45,8 +47,8 @@ export async function generateMetadata({
       alternates: buildAlternates(locale, `/roasters/country/${country}`),
     };
   }
-  const title = t("countryRoastersTitle", { country: row.country });
-  const description = t("countryRoastersDescription", { country: row.country });
+  const title = t("countryRoastersTitle", { country: countryLabel(country, locale, row.country) });
+  const description = t("countryRoastersDescription", { country: countryLabel(country, locale, row.country) });
   return {
     title,
     description,
@@ -62,6 +64,7 @@ export default async function CountryPage({
   params: Promise<{ country: string; locale: string }>;
 }) {
   const { country, locale } = await params;
+  setRequestLocale(locale);
   const t = await getTranslations({ locale, namespace: "profiles" });
 
   const roasters = await db.roaster.findMany({
@@ -72,7 +75,7 @@ export default async function CountryPage({
 
   if (roasters.length === 0) notFound();
 
-  const countryName = roasters[0].country;
+  const countryName = countryLabel(country, locale, roasters[0].country);
 
   return (
     <>

@@ -7,7 +7,7 @@ export class HomePage extends BasePage {
   }
 
   async goto(): Promise<void> {
-    await this.page.goto("/");
+    await this.page.goto("/en");
     await this.waitForLoad();
   }
 

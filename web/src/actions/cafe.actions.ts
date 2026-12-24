@@ -1,11 +1,14 @@
 "use server";
 
-import { revalidatePath } from "next/cache";
+import { revalidateLocalized } from "@/lib/revalidate-localized";
 import { auth } from "@clerk/nextjs/server";
 import { Prisma } from "@prisma/client";
 import { db } from "@/lib/db";
-import { requireAdmin, requireCafeOwner } from "@/lib/auth";
+import { ensureUserProfile, requireAdmin, requireCafeOwner } from "@/lib/auth";
+import { sendListingRejectedEmail, sendListingVerifiedEmail, sendNewRegistrationNotification } from "@/lib/email";
 import { generateUniqueCafeSlug } from "@/lib/slug";
+import { normalizeAmenities } from "@/lib/amenities";
+import { parsePostedHours } from "@/lib/opening-hours";
 import { normalizeLocation, normalizeLocationPatch } from "@/lib/country-codes";
 import { CreateCafeSchema, UpdateCafeSchema, type ActionResult } from "@/types/actions";
 
@@ -55,17 +58,13 @@ export async function createCafe(
       }
     }
 
+    if (userId) await ensureUserProfile(userId);
+
     const location = normalizeLocation({ country, city });
     const slug = await generateUniqueCafeSlug(name, location.city);
 
-    let openingHours: Prisma.InputJsonValue | undefined = undefined;
-    if (hoursRaw) {
-      try { openingHours = JSON.parse(hoursRaw); } catch { /* invalid JSON, skip */ }
-    }
-
-    const services = servicesRaw
-      ? servicesRaw.split(",").map((s) => s.trim()).filter(Boolean)
-      : [];
+    const openingHours = parsePostedHours(hoursRaw);
+    const services = normalizeAmenities((servicesRaw ?? "").split(","));
 
     const cafe = await db.cafe.create({
       data: {
@@ -85,26 +84,20 @@ export async function createCafe(
         status: "PENDING",
         openingHours,
         services,
+        ownerId: userId ?? null,
       },
     });
 
     if (userId) {
-      await db.userProfile.update({
-        where: { id: userId },
+      await db.userProfile.updateMany({
+        where: { id: userId, role: { not: "ADMIN" } },
         data: { role: "CAFE" },
       });
-
-      await db.cafe.update({
-        where: { id: cafe.id },
-        data: { ownerId: userId },
-      });
     }
 
-    if (userId) {
-      revalidatePath("/cafes");
-    } else {
-      revalidatePath("/admin/cafes");
-    }
+    revalidateLocalized("/admin/cafes");
+    revalidateLocalized("/admin");
+    await sendNewRegistrationNotification({ kind: "cafe", name, city: location.city, country: location.country });
     return { success: true, data: { slug: cafe.slug } };
   } catch (error) {
     console.error("[createCafe]", error);
@@ -149,9 +142,9 @@ export async function updateCafe(cafeId: string, formData: FormData): Promise<Ac
       select: { slug: true },
     });
 
-    revalidatePath("/cafes");
-    revalidatePath(`/cafes/${cafe.slug}`);
-    revalidatePath("/map");
+    revalidateLocalized("/cafes");
+    revalidateLocalized(`/cafes/${cafe.slug}`);
+    revalidateLocalized("/map");
     return { success: true, data: undefined };
   } catch (error) {
     console.error("[updateCafe]", error);
@@ -167,15 +160,19 @@ export async function verifyCafe(cafeId: string): Promise<ActionResult> {
     await requireAdmin();
     const cafe = await db.cafe.update({
       where: { id: cafeId },
-      data: { status: "VERIFIED", verifiedAt: new Date() },
-      select: { slug: true },
+      data: { status: "VERIFIED", verifiedAt: new Date(), rejectedAt: null, rejectedReason: null },
+      select: { slug: true, name: true, email: true },
     });
-    revalidatePath("/cafes");
-    revalidatePath(`/cafes/${cafe.slug}`);
-    revalidatePath("/map");
-    revalidatePath("/admin/cafes");
-    revalidatePath(`/admin/cafes/${cafeId}`);
-    revalidatePath("/admin");
+    if (cafe.email) {
+      await sendListingVerifiedEmail({ kind: "cafe", email: cafe.email, name: cafe.name, slug: cafe.slug });
+    }
+    revalidateLocalized("/");
+    revalidateLocalized("/cafes");
+    revalidateLocalized(`/cafes/${cafe.slug}`);
+    revalidateLocalized("/map");
+    revalidateLocalized("/admin/cafes");
+    revalidateLocalized(`/admin/cafes/${cafeId}`);
+    revalidateLocalized("/admin");
     return { success: true, data: undefined };
   } catch (error) {
     console.error("[verifyCafe]", error);
@@ -192,13 +189,18 @@ export async function rejectCafe(cafeId: string, reason: string): Promise<Action
     const cafe = await db.cafe.update({
       where: { id: cafeId },
       data: { status: "REJECTED", rejectedAt: new Date(), rejectedReason: reason },
-      select: { slug: true },
+      select: { slug: true, name: true, email: true },
     });
-    revalidatePath("/cafes");
-    revalidatePath(`/cafes/${cafe.slug}`);
-    revalidatePath("/admin/cafes");
-    revalidatePath(`/admin/cafes/${cafeId}`);
-    revalidatePath("/admin");
+    if (cafe.email) {
+      await sendListingRejectedEmail({ kind: "cafe", email: cafe.email, name: cafe.name, reason });
+    }
+    revalidateLocalized("/");
+    revalidateLocalized("/map");
+    revalidateLocalized("/cafes");
+    revalidateLocalized(`/cafes/${cafe.slug}`);
+    revalidateLocalized("/admin/cafes");
+    revalidateLocalized(`/admin/cafes/${cafeId}`);
+    revalidateLocalized("/admin");
     return { success: true, data: undefined };
   } catch (error) {
     console.error("[rejectCafe]", error);
@@ -259,11 +261,11 @@ export async function adminUpdateCafe(
       },
       select: { slug: true },
     });
-    revalidatePath("/admin/cafes");
-    revalidatePath(`/admin/cafes/${cafeId}`);
-    revalidatePath(`/cafes/${cafe.slug}`);
-    revalidatePath("/cafes");
-    revalidatePath("/map");
+    revalidateLocalized("/admin/cafes");
+    revalidateLocalized(`/admin/cafes/${cafeId}`);
+    revalidateLocalized(`/cafes/${cafe.slug}`);
+    revalidateLocalized("/cafes");
+    revalidateLocalized("/map");
     return { success: true, data: { slug: cafe.slug } };
   } catch (error) {
     console.error("[adminUpdateCafe]", error);
@@ -307,15 +309,11 @@ export async function updateCafeProfile(
 
     const data = parsed.data;
 
-    let openingHours: import("@prisma/client").Prisma.InputJsonValue | null =
-      null;
-    if (data.openingHours) {
-      try {
-        openingHours = JSON.parse(data.openingHours);
-      } catch {
-        /* skip */
-      }
-    }
+    // Absent field = the form did not include hours/services, so keep what is stored.
+    const openingHours = parsePostedHours(data.openingHours);
+    const services = formData.has("services")
+      ? normalizeAmenities(formData.getAll("services").flatMap((s) => String(s).split(",")))
+      : undefined;
 
     const cafe = await db.cafe.update({
       where: { id: cafeId },
@@ -328,15 +326,16 @@ export async function updateCafeProfile(
         email: data.email || null,
         instagram: data.instagram || null,
         phone: data.phone || null,
-        openingHours: openingHours ?? Prisma.JsonNull,
+        openingHours,
+        services,
       },
       select: { slug: true },
     });
 
-    revalidatePath(`/cafes/${cafe.slug}`);
-    revalidatePath("/cafes");
-    revalidatePath("/map");
-    revalidatePath("/dashboard/cafe");
+    revalidateLocalized(`/cafes/${cafe.slug}`);
+    revalidateLocalized("/cafes");
+    revalidateLocalized("/map");
+    revalidateLocalized("/dashboard/cafe");
 
     return { success: true, data: { slug: cafe.slug } };
   } catch (error) {
@@ -351,6 +350,10 @@ export async function updateCafeProfile(
 export async function updateCafeCoverImage(cafeId: string, coverImageUrl: string): Promise<ActionResult> {
   try {
     await requireCafeOwner(cafeId);
+    // Only our own upload host: next/image rejects other hosts and would break every page with the card.
+    if (!/^https:\/\/(utfs\.io|[a-z0-9-]+\.ufs\.sh)\//i.test(coverImageUrl)) {
+      return { success: false, error: "Invalid image URL" };
+    }
 
     const cafe = await db.cafe.update({
       where: { id: cafeId },
@@ -358,11 +361,11 @@ export async function updateCafeCoverImage(cafeId: string, coverImageUrl: string
       select: { slug: true },
     });
 
-    revalidatePath(`/cafes/${cafe.slug}`);
-    revalidatePath("/cafes");
-    revalidatePath("/dashboard/cafe");
-    revalidatePath("/map");
-    revalidatePath("/");
+    revalidateLocalized(`/cafes/${cafe.slug}`);
+    revalidateLocalized("/cafes");
+    revalidateLocalized("/dashboard/cafe");
+    revalidateLocalized("/map");
+    revalidateLocalized("/");
     return { success: true, data: undefined };
   } catch (error) {
     console.error("[updateCafeCoverImage]", error);

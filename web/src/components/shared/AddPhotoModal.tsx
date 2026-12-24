@@ -2,6 +2,7 @@
 
 import { useState } from "react";
 import { UploadButton } from "@/lib/uploadthing";
+import { useUploadContent } from "@/lib/use-upload-content";
 import { useRouter } from "next/navigation";
 import { useTranslations } from "next-intl";
 
@@ -18,6 +19,7 @@ export function AddPhotoModal({
 }: AddPhotoModalProps) {
   const router = useRouter();
   const t = useTranslations("common");
+  const uploadContent = useUploadContent();
   const [message, setMessage] = useState<{
     type: "success" | "error";
     text: string;
@@ -25,7 +27,7 @@ export function AddPhotoModal({
 
   return (
     <div
-      className="fixed inset-0 z-50 flex items-center justify-center bg-black/50"
+      className="fixed inset-0 z-[1100] flex items-center justify-center bg-black/50"
       onClick={onClose}
     >
       <div
@@ -36,6 +38,7 @@ export function AddPhotoModal({
           <h3 className="text-lg font-semibold">{t("addPhotoTitle")}</h3>
           <button
             onClick={onClose}
+            aria-label={t("close")}
             className="text-gray-400 hover:text-gray-600 text-xl"
           >
             ✕
@@ -71,6 +74,7 @@ export function AddPhotoModal({
 
         <div className="flex flex-col items-center gap-3 border-2 border-dashed border-gray-300 rounded-xl p-8">
           <UploadButton
+            content={uploadContent}
             endpoint="userImage"
             input={{ entityType, entityId }}
             onClientUploadComplete={() => {

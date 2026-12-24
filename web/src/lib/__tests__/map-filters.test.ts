@@ -1,51 +1,28 @@
 import { describe, it, expect } from "vitest";
-import { filterByCert, filterByService } from "../map-filters";
+import { filterByBounds, filterByTag } from "../map-filters";
 
-describe("filterByCert", () => {
-  const items = [
-    { id: "1", certifications: ["DIRECT_TRADE", "ORGANIC"] },
-    { id: "2", certifications: ["ORGANIC"] },
-    { id: "3", certifications: [] },
-  ];
+describe("filterByTag", () => {
+  const places = [{ id: "1", tags: ["wifi", "vegan"] }, { id: "2", tags: ["vegan"] }, { id: "3", tags: [] }];
 
-  it("returns all items when cert is null", () => {
-    expect(filterByCert(items, null)).toHaveLength(3);
+  it("returns everything when no filter is active", () => {
+    expect(filterByTag(places, null)).toHaveLength(3);
   });
 
-  it("filters by DIRECT_TRADE", () => {
-    const result = filterByCert(items, "DIRECT_TRADE");
-    expect(result).toHaveLength(1);
-    expect(result[0].id).toBe("1");
-  });
-
-  it("filters by ORGANIC", () => {
-    const result = filterByCert(items, "ORGANIC");
-    expect(result).toHaveLength(2);
-  });
-
-  it("returns empty array when nothing matches", () => {
-    expect(filterByCert(items, "RAINFOREST_ALLIANCE")).toHaveLength(0);
+  it("keeps only places with the tag", () => {
+    expect(filterByTag(places, "wifi").map((p) => p.id)).toEqual(["1"]);
+    expect(filterByTag(places, "food")).toEqual([]);
   });
 });
 
-describe("filterByService", () => {
-  const items = [
-    { id: "1", services: ["Free Wi-Fi", "Laptop Friendly"] },
-    { id: "2", services: ["Vegan Options"] },
-    { id: "3", services: [] },
-  ];
+describe("filterByBounds", () => {
+  const places = [{ id: "berlin", lat: 52.52, lng: 13.4 }, { id: "rome", lat: 41.9, lng: 12.5 }];
 
-  it("returns all items when service is null", () => {
-    expect(filterByService(items, null)).toHaveLength(3);
+  it("returns everything before the map reports its bounds", () => {
+    expect(filterByBounds(places, null)).toHaveLength(2);
   });
 
-  it("filters by Free Wi-Fi", () => {
-    const result = filterByService(items, "Free Wi-Fi");
-    expect(result).toHaveLength(1);
-    expect(result[0].id).toBe("1");
-  });
-
-  it("returns empty array when nothing matches", () => {
-    expect(filterByService(items, "Dog Friendly")).toHaveLength(0);
+  it("keeps only places inside the visible area", () => {
+    const visible = filterByBounds(places, { north: 55, south: 50, east: 20, west: 5 });
+    expect(visible.map((p) => p.id)).toEqual(["berlin"]);
   });
 });

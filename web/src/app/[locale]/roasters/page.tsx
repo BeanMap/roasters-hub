@@ -16,6 +16,7 @@ import { buildAlternates, buildOpenGraph, buildCanonical, seoKeywords } from "@/
 import { Pagination } from "@/components/shared/Pagination";
 import type { Metadata } from "next";
 import type { Prisma } from "@prisma/client";
+import { originLabel } from "@/lib/countries";
 import { CARD_IMAGE } from "@/lib/card-image";
 
 export const revalidate = 3600;
@@ -87,7 +88,7 @@ export default async function CatalogPage({
   const styleLabel = (v: string) => tFilters(`style.${v}` as "style.Espresso");
   const facets: Facet[] = [
     { key: "style", label: tFilters("coffee"), options: ROASTER_STYLE_VALUES.map((v) => ({ value: v, label: styleLabel(v) })) },
-    { key: "origin", label: tFilters("originRegions"), options: ORIGINS.slice(0, 10).map((o) => ({ value: o, label: o })) },
+    { key: "origin", label: tFilters("originRegions"), options: ORIGINS.slice(0, 10).map((o) => ({ value: o, label: originLabel(o, locale) })) },
     { key: "cert", label: tFilters("certifications"), options: CERTIFICATIONS.map((c) => ({ value: c, label: CERTIFICATION_LABELS[c] })) },
   ];
   const active: ActiveFilter[] = [

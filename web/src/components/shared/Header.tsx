@@ -5,10 +5,11 @@ import { Link } from "@/i18n/navigation";
 import { useSearchParams } from "next/navigation";
 import { usePathname, useRouter } from "@/i18n/navigation";
 import { Suspense, useRef, useState } from "react";
-import { useTranslations } from "next-intl";
+import { useLocale, useTranslations } from "next-intl";
 import { SignedIn, SignedOut, SignInButton, UserButton } from "@clerk/nextjs";
 import { CoffeeBean } from "@/components/icons/CoffeeBean";
 import { CoffeeCup } from "@/components/icons/CoffeeCup";
+import { localePath } from "@/lib/seo";
 import { AddPlaceDropdown } from "./AddPlaceDropdown";
 import { LocaleSwitcher } from "./LocaleSwitcher";
 
@@ -77,7 +78,7 @@ function HeaderSearch({ pathname }: { pathname: string }) {
         <CoffeeCup className="w-[17px] h-[17px]" />
       </button>
       <div className="flex items-center px-3 gap-2 flex-1">
-        <svg className="w-[14px] h-[14px] text-on-surface-variant/60 shrink-0 cursor-pointer hover:text-primary transition-colors" fill="none" stroke="currentColor" viewBox="0 0 24 24" onClick={handleSearchClick}>
+        <svg aria-hidden="true" className="w-[14px] h-[14px] text-on-surface-variant/60 shrink-0 cursor-pointer hover:text-primary transition-colors" fill="none" stroke="currentColor" viewBox="0 0 24 24" onClick={handleSearchClick}>
           <circle cx="11" cy="11" r="8" strokeWidth={2} strokeLinecap="round" />
           <path d="m21 21-4.35-4.35" strokeWidth={2} strokeLinecap="round" />
         </svg>
@@ -93,6 +94,35 @@ function HeaderSearch({ pathname }: { pathname: string }) {
         />
       </div>
     </div>
+  );
+}
+
+const ACCOUNT_LINKS = [
+  { href: "/dashboard", label: "dashboard", icon: "M4 5h7v7H4zM13 5h7v4h-7zM13 11h7v8h-7zM4 14h7v5H4z" },
+  { href: "/dashboard/saved", label: "saved", icon: "M6 4h12v16l-6-4-6 4z" },
+  { href: "/dashboard/my-photos", label: "myPhotos", icon: "M4 6h16v12H4zM4 15l4-4 4 4 3-3 5 5" },
+] as const;
+
+function AccountButton() {
+  const t = useTranslations("nav");
+  const locale = useLocale();
+  return (
+    <UserButton appearance={{ elements: { avatarBox: "w-8 h-8" } }}>
+      <UserButton.MenuItems>
+        {ACCOUNT_LINKS.map(({ href, label, icon }) => (
+          <UserButton.Link
+            key={href}
+            label={t(label)}
+            href={localePath(locale, href)}
+            labelIcon={
+              <svg className="w-4 h-4" fill="none" stroke="currentColor" strokeWidth={2} strokeLinejoin="round" viewBox="0 0 24 24">
+                <path d={icon} />
+              </svg>
+            }
+          />
+        ))}
+      </UserButton.MenuItems>
+    </UserButton>
   );
 }
 
@@ -121,13 +151,14 @@ export function Header() {
               className="h-10 w-auto"
             />
           </Link>
-          <nav className="hidden min-[900px]:flex items-center gap-1 whitespace-nowrap" aria-label="Main navigation">
+          <nav className="hidden min-[900px]:flex items-center gap-1 whitespace-nowrap" aria-label={t("mainNavigation")}>
             {navLinks.map((link) => {
-              const isActive = pathname === link.href;
+              const isActive = pathname === link.href || pathname.startsWith(`${link.href}/`);
               return (
                 <Link
                   key={link.href}
                   href={link.href}
+                  aria-current={pathname === link.href ? "page" : undefined}
                   className={
                     isActive
                       ? "rounded-full bg-on-surface text-surface px-3.5 py-1.5 text-[0.9375rem] font-semibold"
@@ -160,24 +191,7 @@ export function Header() {
               </SignInButton>
             </SignedOut>
             <SignedIn>
-              <UserButton
-                afterSignOutUrl={pathname}
-                appearance={{
-                  elements: {
-                    avatarBox: "w-8 h-8",
-                  },
-                }}
-              >
-                <UserButton.UserProfileLink
-                  label="My Photos"
-                  url="/dashboard/my-photos"
-                  labelIcon={
-                    <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                      <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M4 16l4.586-4.586a2 2 0 012.828 0L16 16m-2-2l1.586-1.586a2 2 0 012.828 0L20 14m-6-6h.01M6 20h12a2 2 0 002-2V6a2 2 0 00-2-2H6a2 2 0 00-2 2v12a2 2 0 002 2z" />
-                    </svg>
-                  }
-                />
-              </UserButton>
+              <AccountButton />
             </SignedIn>
           </div>
 
@@ -199,7 +213,7 @@ export function Header() {
       </div>
 
       {mobileOpen && (
-        <nav className="min-[900px]:hidden border-t border-surface-container-high/50 bg-surface px-6 py-4 space-y-3" aria-label="Mobile navigation">
+        <nav className="min-[900px]:hidden border-t border-surface-container-high/50 bg-surface px-6 py-4 space-y-3" aria-label={t("mainNavigation")}>
           {navLinks.map((link) => (
             <Link
               key={link.href}
@@ -219,16 +233,17 @@ export function Header() {
               </SignInButton>
             </SignedOut>
             <SignedIn>
-              <div className="flex items-center gap-2 py-2">
-                <UserButton
-                  appearance={{
-                    elements: {
-                      avatarBox: "w-8 h-8",
-                    },
-                  }}
-                />
-                <span className="text-on-surface-variant text-base font-bold">{t("signOut")}</span>
-              </div>
+              <div className="py-2"><AccountButton /></div>
+              {ACCOUNT_LINKS.map(({ href, label }) => (
+                <Link
+                  key={href}
+                  href={href}
+                  className="block text-on-surface-variant hover:text-primary transition-colors py-2 text-base font-bold"
+                  onClick={() => setMobileOpen(false)}
+                >
+                  {t(label)}
+                </Link>
+              ))}
             </SignedIn>
           </div>
           <div className="pt-2 border-t border-surface-container-high/30">
