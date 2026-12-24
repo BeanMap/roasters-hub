@@ -1,7 +1,9 @@
 import { test, expect } from "@playwright/test";
 
+test.use({ locale: "pl-PL" });
+
 /** Roasters and cafés share one search/filter UX. */
-for (const path of ["/pl/roasters", "/pl/cafes"]) {
+for (const path of ["/roasters", "/cafes"]) {
   test.describe(`Catalog filters: ${path}`, () => {
     test("has the shared panel: search, location (country + city), coffee", async ({ page }) => {
       await page.goto(path);
@@ -11,7 +13,7 @@ for (const path of ["/pl/roasters", "/pl/cafes"]) {
       if (await toggle.isVisible()) await toggle.click();
       await expect(page.getByRole("combobox", { name: "Lokalizacja" })).toBeVisible();
       await expect(page.getByText("Kawa", { exact: true })).toBeAttached();
-      await expect(page.getByRole("combobox", { name: "Sort" })).toBeVisible();
+      await expect(page.getByRole("combobox", { name: "Sortowanie" })).toBeVisible();
     });
 
     test("coffee chip filters and shows a removable active-filter chip", async ({ page }) => {

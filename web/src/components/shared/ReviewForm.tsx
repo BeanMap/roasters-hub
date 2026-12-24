@@ -68,7 +68,7 @@ export function ReviewForm({ roasterId, cafeId }: ReviewFormProps) {
     if (result.success) {
       setSubmitted(true);
     } else {
-      setError(result.error ?? t("error"));
+      setError(result.error === "ALREADY_REVIEWED" ? t("alreadyReviewed") : t("error"));
     }
   }
 

@@ -1,9 +1,11 @@
 "use client";
 
+import { useTranslations } from "next-intl";
 import { useState, useRef, useEffect, useCallback } from "react";
 import { searchCity } from "@/lib/geocoding";
 
 interface CityAutocompleteProps {
+  id?: string;
   value: string;
   onChange: (city: string) => void;
   country?: string;
@@ -11,11 +13,13 @@ interface CityAutocompleteProps {
 }
 
 export function CityAutocomplete({
+  id,
   value,
   onChange,
   country,
-  placeholder = "Start typing a city...",
+  placeholder,
 }: CityAutocompleteProps) {
+  const t = useTranslations("address");
   const [query, setQuery] = useState(value);
   const [suggestions, setSuggestions] = useState<string[]>([]);
   const [isOpen, setIsOpen] = useState(false);
@@ -71,6 +75,7 @@ export function CityAutocomplete({
   return (
     <div className="relative">
       <input
+        id={id}
         type="text"
         value={query}
         onChange={(e) => {
@@ -104,12 +109,12 @@ export function CityAutocomplete({
           }
         }}
         placeholder={placeholder}
-        className="w-full border border-outline/30 rounded-lg px-3 py-2 bg-surface text-sm focus:outline-none focus:ring-2 focus:ring-primary"
+        className="input-field"
         autoComplete="off"
       />
       {loading && (
         <div className="absolute z-10 mt-1 w-full rounded-lg border border-gray-200 bg-white px-3 py-2 text-sm text-gray-500 shadow-lg">
-          Searching...
+          {t("searching")}
         </div>
       )}
       {isOpen && suggestions.length > 0 && (

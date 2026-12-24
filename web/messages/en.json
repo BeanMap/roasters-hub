@@ -32,7 +32,11 @@
     "signIn": "Sign in",
     "signOut": "Sign out",
     "roasters": "Roasters",
-    "cafes": "Cafés"
+    "cafes": "Cafés",
+    "mainNavigation": "Main navigation",
+    "dashboard": "My dashboard",
+    "saved": "Saved places",
+    "myPhotos": "My photos"
   },
   "footer": {
     "tagline": "Connecting the specialty coffee ecosystem through transparency, origin, and community.",
@@ -137,9 +141,6 @@
     "imageDeleted": "Image deleted.",
     "primaryImageUpdated": "Primary image updated.",
     "gallery": "Gallery",
-    "galleryImages": "images",
-    "galleryYouCanAdd": "— you can add",
-    "galleryMore": "more",
     "awaitingApproval": "Awaiting approval",
     "cover": "Cover",
     "setAsCover": "Set as cover",
@@ -147,7 +148,13 @@
     "addAnotherPhoto": "Add another photo",
     "photoUploadedSubmitted": "Photo uploaded and submitted for review.",
     "maxImagesReached": "You've reached the maximum number of images.",
-    "page": "Page"
+    "page": "Page",
+    "galleryStatus": "Photos: {used} of {max}",
+    "pagination": "Pagination",
+    "chooseFile": "Choose a file",
+    "uploadingFile": "Uploading…",
+    "preparing": "One moment…",
+    "imageUpTo": "Image up to 4 MB"
   },
   "legal": {
     "privacyTitle": "Privacy Policy",
@@ -325,21 +332,20 @@
     "specialtyCoffeeCafe": "Specialty Coffee Cafe",
     "visitWebsite": "Visit Website",
     "shopOnline": "Shop Online",
-    "discoverCountry": "Discover {country}",
-    "moreRoastersInCountry": "More specialty roasters in {country}.",
+    "discoverCountry": "More roasters: {country}",
+    "moreRoastersInCountry": "More specialty roasters from this country.",
     "viewAll": "View All",
     "whatTheyServe": "What they serve",
     "amenities": "Amenities",
     "openingHours": "Opening hours",
     "roastersWeServe": "Roasters we serve",
     "noRoastersListed": "No roasters listed yet.",
-    "reviewCount": "{count} review",
-    "reviewCount_plural": "{count} reviews",
+    "reviewCount": "{count, plural, one {# review} other {# reviews}}",
     "roasterNotFound": "Roaster Not Found",
     "cafeNotFound": "Cafe Not Found",
-    "roasterMetaTitle": "{name} — Specialty Coffee in {city}",
+    "roasterMetaTitle": "{name} – Specialty Coffee Roaster, {city}",
     "roasterMetaDescription": "Discover {name}, a verified specialty coffee roaster in {city}, {country}.",
-    "cafeMetaTitle": "{name} — Specialty Coffee in {city}, {country}",
+    "cafeMetaTitle": "{name} – Specialty Coffee Cafe, {city}",
     "cafeMetaDescription": "Discover {name}, a specialty coffee cafe in {city}, {country}. See which roasters they serve and read reviews.",
     "countryRoastersTitle": "Roasters in {country}",
     "countryRoastersDescription": "Discover verified specialty coffee roasters in {country}. Browse profiles, origins, certifications, and more.",
@@ -358,14 +364,20 @@
     "verifiedRoasterCount": "{count, plural, one {# verified roaster} other {# verified roasters}}",
     "verifiedCafeCount": "{count, plural, one {# verified cafe} other {# verified cafes}}",
     "verifiedCafeCountWithCountry": "{count, plural, one {# verified cafe} other {# verified cafes}} · {country}",
-    "noFilterMatch": "No {entity} match this filter.",
     "specialtyCoffeeRoasters": "Specialty Coffee Roasters",
     "specialtyCoffeeCafes": "Specialty Coffee Cafes",
     "photos": "Photos",
     "signInToAddPhoto": "Sign in to add a photo",
     "signInShort": "Sign in",
     "saveRoaster": "Save roaster",
-    "savedRoaster": "Saved"
+    "savedRoaster": "Saved",
+    "ratingSummary": "{rating} out of 5",
+    "noReviews": "No reviews yet. Be the first to leave one!",
+    "saveCafe": "Save cafe",
+    "addPhoto": "Add photo",
+    "photoLimit": "Photo limit reached",
+    "photoOf": "{name} – photo {n}",
+    "directions": "Get directions"
   },
   "map": {
     "title": "Coffee Roasters & Cafes Map",
@@ -383,7 +395,12 @@
     "viewCafe": "View café",
     "verified": "Verified",
     "loading": "Loading map…",
-    "filterAll": "All"
+    "filterAll": "All",
+    "locateMe": "Show places near me",
+    "locateError": "Couldn't get your location. Check your browser permissions.",
+    "zoomIn": "Zoom in",
+    "zoomOut": "Zoom out",
+    "cluster": "{count, plural, one {# place} other {# places}} – zoom in"
   },
   "suggest": {
     "thankYou": "Thank you!",
@@ -439,9 +456,9 @@
       "Specialty Details"
     ],
     "stepsCafe": [
-      "Basic Info",
-      "Contact & Location",
-      "Review & Submit"
+      "Basics",
+      "Details",
+      "Summary"
     ],
     "successTitleRoaster": "Your profile is submitted!",
     "successDescRoaster": "We'll review your roastery profile within 48 hours. You'll receive an email once it's verified and live.",
@@ -519,14 +536,19 @@
     "iAmSuggestingDesc": "Share a place you know. The cafe will be listed without an owner.",
     "yourRoleRoaster": "Your role",
     "iAmOwnerRoaster": "I am the owner",
-    "iAmOwnerRoasterDesc": "Register this roastery as yours — manage it from your dashboard once verified."
+    "iAmOwnerRoasterDesc": "Register this roastery as yours — manage it from your dashboard once verified.",
+    "roasterMetaDescription": "List your specialty coffee roastery on Bean Map. Reach coffee enthusiasts around the world.",
+    "cafeMetaDescription": "List your specialty coffee cafe on Bean Map. Connect with roasters and coffee enthusiasts.",
+    "submitError": "We couldn't send your submission. Please try again in a moment.",
+    "fixFields": "Please correct these fields: {fields}.",
+    "requiredHint": "Fields marked * are required."
   },
   "newsletter": {
     "emailLabel": "Email address",
     "emailPlaceholder": "Enter your email",
     "submitting": "Subscribing...",
     "subscribe": "Subscribe",
-    "success": "You're subscribed! Check your inbox.",
+    "success": "You're subscribed!",
     "consentRequired": "You must consent to receiving the newsletter.",
     "consent": "I consent to receiving the Bean Map newsletter at the provided email address. I can withdraw my consent at any time. Details in the <privacyLink>Privacy Policy</privacyLink>. *",
     "segmentConsumer": "I'm a Coffee Lover",
@@ -545,7 +567,8 @@
     "deleteAccountWarning": "This action cannot be undone. Your profile, reviews, and saved roasters will be deleted.",
     "cancel": "Cancel",
     "confirmDelete": "Yes, delete my account",
-    "deleting": "Deleting..."
+    "deleting": "Deleting...",
+    "deleteError": "We couldn't delete your account. Please contact us."
   },
   "filters": {
     "searchName": "Search",
@@ -588,7 +611,11 @@
       "takeaway": "Takeaway",
       "in_store": "Dine in",
       "events": "Events",
-      "cuppings": "Cuppings"
+      "cuppings": "Cuppings",
+      "kids_friendly": "Kids friendly",
+      "wheelchair": "Wheelchair access",
+      "credit_cards": "Card payments",
+      "organic": "Organic options"
     },
     "style": {
       "Light": "Light roast",
@@ -603,7 +630,25 @@
     "locationPlaceholder": "Country or city…",
     "noLocation": "No matching place",
     "countryKind": "country",
-    "cityKind": "city"
+    "cityKind": "city",
+    "sort": "Sort",
+    "coffeeStyles": "Roast styles",
+    "serving": {
+      "espresso": "Espresso",
+      "filter": "Filter coffee",
+      "coldbrew": "Cold brew",
+      "decaf": "Decaf",
+      "nitro": "Nitro",
+      "plantmilk": "Plant-based milk",
+      "breakfast": "Breakfast",
+      "lunch": "Lunch"
+    },
+    "amenityGroup": {
+      "amenities": "Amenities",
+      "food": "Food",
+      "coffee": "Coffee",
+      "service": "Service and events"
+    }
   },
   "reviewForm": {
     "rating": "Rating",
@@ -619,6 +664,111 @@
     "error": "Something went wrong. Please try again.",
     "submitting": "Sending…",
     "submit": "Submit review",
-    "stars": "{count, plural, one {# star} other {# stars}}"
+    "stars": "{count, plural, one {# star} other {# stars}}",
+    "alreadyReviewed": "You've already reviewed this place."
+  },
+  "hours": {
+    "mon": "Monday",
+    "tue": "Tuesday",
+    "wed": "Wednesday",
+    "thu": "Thursday",
+    "fri": "Friday",
+    "sat": "Saturday",
+    "sun": "Sunday",
+    "closed": "Closed",
+    "opens": "{day}: opens",
+    "closes": "{day}: closes",
+    "copyMonday": "Copy Monday hours to Tue–Fri"
+  },
+  "auth": {
+    "signInTitle": "Sign in",
+    "signUpTitle": "Create an account",
+    "intro": "Save favourite places, add reviews and photos, and manage your roastery or cafe."
+  },
+  "address": {
+    "searching": "Searching…",
+    "notFound": "Address not found. You can type it in yourself.",
+    "placeholder": "Start typing an address…",
+    "country": "Select a country…"
+  },
+  "dashboard": {
+    "title": "My dashboard",
+    "tabSaved": "Saved",
+    "tabPhotos": "My photos",
+    "tabRoaster": "My roastery",
+    "tabCafe": "My cafe",
+    "savedTitle": "Saved places",
+    "savedDesc": "Roasters and cafes you want to come back to.",
+    "savedEmpty": "You have no saved places yet. Use “Save” on a roaster or cafe profile.",
+    "photosTitle": "My photos",
+    "photosDesc": "New photos appear on profiles after review.",
+    "photosEmpty": "No photos yet. Use “Add photo” on a roaster or cafe profile.",
+    "photoDeleteConfirm": "Delete this photo?",
+    "browseRoasters": "Browse roasters",
+    "browseCafes": "Browse cafes",
+    "noRoasterTitle": "No roastery linked yet",
+    "noRoasterDesc": "Register your roastery to manage its profile. If it is already on Bean Map, contact us and we will link it to your account.",
+    "noCafeTitle": "No cafe linked yet",
+    "noCafeDesc": "Register your cafe to manage its profile. If it is already on Bean Map, contact us and we will link it to your account.",
+    "registerRoaster": "Register a roastery",
+    "registerCafe": "Register a cafe",
+    "yourPlaces": "Your places",
+    "status": {
+      "PENDING": "Awaiting review",
+      "VERIFIED": "Published",
+      "REJECTED": "Rejected",
+      "INACTIVE": "Inactive"
+    },
+    "photoStatus": {
+      "PENDING": "Awaiting review",
+      "APPROVED": "Published",
+      "REJECTED": "Rejected"
+    },
+    "pendingNote": "Your profile is awaiting review. It becomes public once approved.",
+    "rejectedNote": "Your profile was rejected. Reason: {reason}",
+    "viewPublic": "View public profile",
+    "statViews": "Page views",
+    "statWebsite": "Website clicks",
+    "statShop": "Shop clicks",
+    "statContact": "Contact clicks",
+    "coverTitle": "Cover photo",
+    "coverUpload": "Upload a cover photo",
+    "coverReplace": "Replace the cover photo",
+    "coverSaved": "Photo saved.",
+    "coverRemoved": "Photo removed.",
+    "remove": "Remove",
+    "removing": "Removing…",
+    "details": "Profile details",
+    "edit": "Edit",
+    "save": "Save changes",
+    "saving": "Saving…",
+    "cancel": "Cancel",
+    "saved": "Changes saved.",
+    "error": "Couldn't save. Please try again.",
+    "invalidFields": "Please correct these fields: {fields}.",
+    "description": "Description",
+    "address": "Address",
+    "lat": "Latitude",
+    "lng": "Longitude",
+    "website": "Website",
+    "shopUrl": "Online shop",
+    "email": "Email",
+    "instagram": "Instagram",
+    "phone": "Phone",
+    "certifications": "Certifications",
+    "roastStyles": "Roast styles",
+    "origins": "Coffee origins",
+    "openingHours": "Opening hours",
+    "services": "Amenities",
+    "hoursLossy": "The current hours do not fit this form. They are only replaced once you set new ones.",
+    "autoFilled": "Filled in from the address",
+    "empty": "Not provided",
+    "servedRoasters": "Roasters you serve",
+    "searchRoasters": "Search roasters by name…",
+    "roasterAdded": "Added {name}",
+    "roasterRemoved": "Removed {name}",
+    "notifications": "Notifications",
+    "notificationsDesc": "Choose whether you want emails about what is new on Bean Map.",
+    "marketingEmails": "Marketing emails"
   }
 }

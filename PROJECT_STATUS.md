@@ -7,6 +7,8 @@
 ---
 
 ## Last Updated
+2026-12-24 | @MN — Przegląd całego portalu (`feat/mn-portal-overhaul`, v0.3.0): panel użytkownika, mapa, profile, formularze, tłumaczenia, SEO, odświeżanie cache. Szczegóły w ROADMAP.
+
 2026-11-07 | @MN — Infrastruktura bazy: preview na kopii produkcji (gałęzie Neon `preview/<branch>` z integracji Vercel ↔ Neon), adres produkcji czytany przez workflowy z Vercela, kontrola zgodności GitHub ↔ Vercel ↔ Neon (`.github/scripts/db-alignment.sh`), nocny zaszyfrowany backup + cotygodniowy test odtworzenia (`.github/workflows/db-backup.yml`), okładki palarni jako migracja SQL.
 
 ---
@@ -15,7 +17,7 @@
 
 | Warstwa | Technologia | Status |
 |---------|-------------|--------|
-| Framework | Next.js 16.4.4 (App Router) | ✅ deployed |
+| Framework | Next.js 16.5.3 (App Router) | ✅ deployed |
 | DB | **Vercel Postgres (Neon)** | ✅ provisioned, 4 migrations (init + reviews + cafe + api_keys), 9 models, 50 seed roasters |
 | ORM | Prisma 7.10 + @prisma/adapter-neon | ✅ schema ready, singleton active (`db`), Neon adapter configured |
 | Auth | **Clerk** (`@clerk/nextjs`) | ✅ ClerkProvider in layout, sign-in/sign-up routes, clerkMiddleware, auth helpers |
@@ -33,16 +35,17 @@
 - Catalog `/roasters` — **dynamic** (reads filters from URL), location list cached 1h (`web/src/lib/catalog-data.ts`), filters, search, pagination — Prisma queries
 - Roaster profiles `/roasters/[slug]` — **SSG + ISR (1h)**, Prisma queries, related roasters; saved state loaded client-side
 - Rendering: root layout reads no request headers (`web/src/components/shared/AppShell.tsx`), so `revalidate` actually applies; Vercel functions run in `fra1` (same region as Neon)
-- Interactive map `/map` — **ISR (1h)**, Leaflet, Prisma queries for markers
+- Interactive map `/map` — **ISR (1h)**, Leaflet, clustered markers for roasters and cafés, geolocation, OpenStreetMap tiles
 - Registration form `/register` — 3-step wizard, **connected to Server Action** (creates PENDING roaster in DB)
 - Admin panel UI `/admin/pending` — verify/reject UI, **connected to Server Actions**
 - Profile event tracking — `trackEvent` Server Action records PAGE_VIEW, WEBSITE_CLICK, SHOP_CLICK, CONTACT_CLICK to `profile_events` table
 - SEO country pages `/roasters/country/[country]` — **ISR (1h)**, `generateStaticParams`, Prisma queries
-- Roaster dashboard `/dashboard/roaster` — profile editing, analytics stats, Clerk-protected
+- User dashboard `/dashboard` (PL/EN/DE, Clerk-protected) — `saved`, `my-photos`, `roaster`, `cafe`: profile, opening hours and amenities editing, stats, several places per owner
+- Newsletter unsubscribe — signed links, `/api/newsletter/unsubscribe`
 - Email notifications — Resend: registration notification, verify/reject emails (`lib/email.ts`)
 - Reviews system — submit, approve/reject moderation, display on roaster profiles (`/admin/reviews`)
 - Cafe accounts — CAFE role, save/unsave roasters (`/dashboard/cafe`)
-- **Cafe Profiles** — `/cafes` catalog (ISR), `/cafes/[slug]` profile, `/register/cafe` 3-step wizard, `/admin/cafes` moderation, `/dashboard/cafe` owner panel, `/dashboard/saved-roasters`, map cafe pins + toggle, "Gdzie wypić" on roaster profiles, cafe CTA on homepage
+- **Cafe Profiles** — `/cafes` catalog (ISR), `/cafes/[slug]` profile, `/register/cafe` 3-step wizard, `/admin/cafes` moderation, `/dashboard/cafe` owner panel, `/dashboard/saved`, map cafe pins + toggle, "Gdzie wypić" on roaster profiles, cafe CTA on homepage
 - Partner API — `GET /api/v1/roasters`, `GET /api/v1/roasters/[slug]`, ApiKey auth (`lib/api-auth.ts`)
 - Newsletter digest — `POST /api/newsletter/digest` (cron-triggered)
 - PWA — manifest.json, apple-web-app meta, theme color
@@ -77,6 +80,7 @@ web/src/lib/supabase.ts       — NOT NEEDED (replaced by Clerk)
 
 **@AGENT:** (brak — wszystkie zadania zrealizowane)
 
+**@MN:** [IN PROGRESS] Przegląd portalu — `feat/mn-portal-overhaul`, gotowe do review
 **@MN:** [IN PROGRESS] Taksonomia danych + Zasilenie bazy kawiarni w PL
 **@MN:** [P1] Clerk Production environment — utworzenie Production instance w Clerk, podmiana kluczy w Vercel
 **@MN:** [P1] Environment segregation audit — Uploadthing, Resend, Plausible klucze Dev vs Prod
@@ -124,6 +128,7 @@ web/src/lib/supabase.ts       — NOT NEEDED (replaced by Clerk)
 
 ## Next Unblocked Task
 
+**TERAZ (MN):** Sprawdzić panel po zalogowaniu na preview i zmergować `feat/mn-portal-overhaul`.
 **TERAZ (@AGENT):** (brak — wszystkie zadania zrealizowane. Czekam na nowe taski od @MN.)
 **TERAZ (MN):** [P1] Clerk Production — `sk_live_`/`pk_live_` klucze.
 **TERAZ (MN):** [P1] Environment segregation — osobne tokeny Uploadthing/Resend dla dev.

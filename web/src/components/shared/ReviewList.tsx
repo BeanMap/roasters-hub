@@ -1,3 +1,4 @@
+import { useLocale, useTranslations } from "next-intl";
 import { StarRating } from "@/components/shared/StarRating";
 
 type Review = {
@@ -15,10 +16,13 @@ export function ReviewList({
   reviews: Review[];
   averageRating: number | null;
 }) {
+  const t = useTranslations("profiles");
+  const locale = useLocale();
+
   if (reviews.length === 0) {
     return (
       <p className="text-on-surface-variant/60 text-sm">
-        No reviews yet. Be the first to leave one!
+        {t("noReviews")}
       </p>
     );
   }
@@ -29,8 +33,7 @@ export function ReviewList({
         <div className="flex items-center gap-3 mb-2">
           <StarRating rating={Math.round(averageRating)} />
           <span className="text-sm text-on-surface-variant/70">
-            {averageRating.toFixed(1)} out of 5 ({reviews.length} review
-            {reviews.length !== 1 ? "s" : ""})
+            {t("ratingSummary", { rating: averageRating.toFixed(1) })} · {t("reviewCount", { count: reviews.length })}
           </span>
         </div>
       )}
@@ -51,7 +54,9 @@ export function ReviewList({
                 className="text-xs text-on-surface-variant/50"
                 dateTime={date.toISOString()}
               >
-                {date.toLocaleDateString("en-US", {
+                {date.toLocaleDateString(locale, {
+                  // Same text on the server and in the browser.
+                  timeZone: "Europe/Warsaw",
                   year: "numeric",
                   month: "short",
                   day: "numeric",

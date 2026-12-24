@@ -3,7 +3,8 @@
 import { useState } from "react"
 import { adminUpdateCafe } from "@/actions/cafe.actions"
 import { OpeningHoursPicker } from "@/components/shared/OpeningHoursPicker"
-import { OpeningHours, EMPTY_OPENING_HOURS } from "@/types/opening-hours"
+import type { OpeningHours } from "@/types/opening-hours"
+import { toEditableHours } from "@/lib/opening-hours"
 import { Prisma } from "@prisma/client"
 import { SectionHeader, SaveButton } from "./_shared"
 
@@ -12,32 +13,8 @@ interface Props {
   initialHours: Prisma.JsonValue | null
 }
 
-function parseOpeningHours(raw: Prisma.JsonValue | null): OpeningHours {
-  if (!raw || typeof raw !== "object" || Array.isArray(raw)) return EMPTY_OPENING_HOURS
-  const days = ["mon", "tue", "wed", "thu", "fri", "sat", "sun"] as const
-  const result: OpeningHours = { ...EMPTY_OPENING_HOURS }
-  for (const day of days) {
-    const val = (raw as Record<string, unknown>)[day]
-    if (
-      val &&
-      typeof val === "object" &&
-      !Array.isArray(val) &&
-      typeof (val as Record<string, unknown>).open === "string" &&
-      typeof (val as Record<string, unknown>).close === "string"
-    ) {
-      result[day] = {
-        open: (val as Record<string, string>).open,
-        close: (val as Record<string, string>).close,
-      }
-    } else {
-      result[day] = null
-    }
-  }
-  return result
-}
-
 export function HoursSection({ cafeId, initialHours }: Props) {
-  const [hours, setHours] = useState<OpeningHours>(() => parseOpeningHours(initialHours))
+  const [hours, setHours] = useState<OpeningHours>(() => toEditableHours(initialHours).hours)
   const [saving, setSaving] = useState(false)
   const [saved, setSaved] = useState(false)
   const [saveError, setSaveError] = useState<string | null>(null)
@@ -58,6 +35,11 @@ export function HoursSection({ cafeId, initialHours }: Props) {
   return (
     <div className="flex flex-col gap-5">
       <SectionHeader title="Opening hours" hint="Set hours for each day of the week" />
+      {toEditableHours(initialHours).lossy && (
+        <p className="rounded-lg bg-warning-soft px-3 py-2 text-sm text-warning">
+          Stored as text and shown on the profile as is; saving replaces it: <q>{String(initialHours)}</q>
+        </p>
+      )}
       <OpeningHoursPicker value={hours} onChange={setHours} />
       <SaveButton saving={saving} saved={saved} onClick={handleSave} />
       {saveError && (

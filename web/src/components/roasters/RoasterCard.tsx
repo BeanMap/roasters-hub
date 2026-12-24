@@ -1,5 +1,6 @@
 import { Link } from "@/i18n/navigation";
-import { useTranslations } from "next-intl";
+import { useLocale, useTranslations } from "next-intl";
+import { countryLabel, originLabel } from "@/lib/countries";
 import { VerifiedBadge } from "./VerifiedBadge";
 import { CertificationBadge } from "./CertificationBadge";
 import { ImageWithFallback } from "./ImageWithFallback";
@@ -12,6 +13,7 @@ interface RoasterCardProps {
     slug: string;
     city: string;
     country: string;
+    countryCode: string;
     certifications: string[];
     origins: string[];
     status: string;
@@ -20,66 +22,16 @@ interface RoasterCardProps {
     coverImageUrl?: string | null;
     images: { url: string; alt: string | null }[];
   };
-  variant?: "default" | "compact";
   className?: string;
 }
 
-export function RoasterCard({ roaster, variant = "default", className }: RoasterCardProps) {
+export function RoasterCard({ roaster, className }: RoasterCardProps) {
   const primaryImage = roaster.images[0];
   const fallbackUrl = primaryImage?.url || roaster.coverImageUrl;
   const fallbackAlt = primaryImage?.alt || `${roaster.name} roastery`;
   const isVerified = roaster.status === "VERIFIED";
   const t = useTranslations("filters");
-
-  if (variant === "compact") {
-    return (
-      <Link
-        href={`/roasters/${roaster.slug}`}
-        className={cn(
-          "group bg-surface-container-lowest p-3 rounded-xl border border-transparent hover:border-primary/20 hover:shadow-xl hover:shadow-primary/5 transition-all cursor-pointer block",
-          className
-        )}
-      >
-        <div className="flex gap-4">
-          <div className="w-24 h-24 rounded-lg overflow-hidden shrink-0 relative bg-surface-container">
-            {fallbackUrl ? (
-              <ImageWithFallback
-                src={fallbackUrl}
-                alt={fallbackAlt}
-                fill
-                className="object-cover transition-transform group-hover:scale-105"
-                sizes="96px"
-              />
-            ) : (
-              <div className="w-full h-full flex items-center justify-center text-on-surface-variant/30">
-                <svg className="w-8 h-8" fill="currentColor" viewBox="0 0 24 24"><path d="M2 20h20V4H2v16zm2-2V6h16v12H4z"/></svg>
-              </div>
-            )}
-            {isVerified && (
-              <div className="absolute top-1 right-1">
-                <VerifiedBadge size="sm" className="text-[8px] px-1.5 py-0.5" />
-              </div>
-            )}
-          </div>
-          <div className="flex-1 flex flex-col justify-between py-0.5">
-            <div>
-              <h3 className="font-headline font-bold text-lg text-on-surface leading-tight">
-                {roaster.name}
-              </h3>
-              <p className="text-xs text-on-surface-variant font-medium mt-1">
-                {roaster.city}, {roaster.country}
-              </p>
-            </div>
-            <div className="flex items-center gap-2 flex-wrap">
-              {roaster.certifications.slice(0, 2).map((cert) => (
-                <CertificationBadge key={cert} certification={cert} />
-              ))}
-            </div>
-          </div>
-        </div>
-      </Link>
-    );
-  }
+  const locale = useLocale();
 
   const origins = roaster.origins.slice(0, 3);
 
@@ -112,7 +64,7 @@ export function RoasterCard({ roaster, variant = "default", className }: Roaster
 
         <div className="pt-4 flex-1 flex flex-col">
           <p className="label-mono text-outline truncate">
-            {roaster.city} — {roaster.country}
+            {roaster.city} — {countryLabel(roaster.countryCode, locale, roaster.country)}
           </p>
           <h3 className="mt-1.5 text-[1.375rem] leading-[1.1] text-on-surface group-hover:text-primary transition-colors">
             {roaster.name}
@@ -125,7 +77,7 @@ export function RoasterCard({ roaster, variant = "default", className }: Roaster
           {(origins.length > 0 || roaster.certifications.length > 0) && (
             <div className="mt-auto pt-4 flex flex-wrap items-center gap-x-3 gap-y-2 border-t border-outline-variant/70">
               {origins.length > 0 && (
-                <span className="label-mono text-on-surface-variant">{origins.join(" · ")}</span>
+                <span className="label-mono text-on-surface-variant">{origins.map((o) => originLabel(o, locale)).join(" · ")}</span>
               )}
               {roaster.certifications.slice(0, 1).map((cert) => (
                 <CertificationBadge key={cert} certification={cert} />

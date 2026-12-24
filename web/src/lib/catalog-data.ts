@@ -6,8 +6,8 @@ export type LocationRow = { countryCode: string | null; city: string | null; _co
 /**
  * Country/city counts for the catalog location picker. Identical for every
  * request, so it is cached (1h, like the ISR pages) instead of running before
- * every filtered query. Admin edits call revalidatePath("/roasters" | "/cafes"),
- * which also drops these entries through the page's implicit cache tags.
+ * every filtered query. Edits call revalidateLocalized("/roasters" | "/cafes"),
+ * which expires these entries through their tags.
  */
 export const getRoasterLocationRows = unstable_cache(
   async (): Promise<LocationRow[]> => {

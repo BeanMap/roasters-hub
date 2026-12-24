@@ -3,7 +3,8 @@ import { ClerkProvider } from "@clerk/nextjs";
 import { Bricolage_Grotesque, Instrument_Sans, IBM_Plex_Mono } from "next/font/google";
 import { BetaBanner } from "@/components/shared/BetaBanner";
 import { WebSiteJsonLd } from "@/components/shared/JsonLd";
-import { getBaseUrl } from "@/lib/seo";
+import { clerkLocalization } from "@/lib/clerk-localization";
+import { getBaseUrl, localePath } from "@/lib/seo";
 import en from "../../../messages/en.json";
 import pl from "../../../messages/pl.json";
 import de from "../../../messages/de.json";
@@ -37,6 +38,8 @@ const BETA_MESSAGES: Record<string, { message: string; dismiss: string }> = {
   de: de.beta,
 };
 
+const DESCRIPTIONS: Record<string, string> = { en: en.home.heroDesc, pl: pl.home.heroDesc, de: de.home.heroDesc };
+
 /**
  * The <html>/<body> document shared by every route.
  *
@@ -45,7 +48,7 @@ const BETA_MESSAGES: Record<string, { message: string; dismiss: string }> = {
  * rendering and disabled ISR (`export const revalidate`) across the site.
  */
 export function AppShell({ locale, children }: { locale: string; children: React.ReactNode }) {
-  const beta = BETA_MESSAGES[locale] ?? BETA_MESSAGES.en;
+  const beta = BETA_MESSAGES[locale] ?? BETA_MESSAGES.pl;
 
   return (
     <html
@@ -57,9 +60,13 @@ export function AppShell({ locale, children }: { locale: string; children: React
         <WebSiteJsonLd
           name="Bean Map"
           url={getBaseUrl()}
-          description="The global directory connecting cafés and coffee lovers with verified specialty roasters."
+          description={DESCRIPTIONS[locale] ?? pl.home.heroDesc}
         />
-        <ClerkProvider>{children}</ClerkProvider>
+        <ClerkProvider
+          localization={clerkLocalization(locale)}
+          signInUrl={localePath(locale, "/sign-in")}
+          signUpUrl={localePath(locale, "/sign-up")}
+        >{children}</ClerkProvider>
         {process.env.NEXT_PUBLIC_PLAUSIBLE_DOMAIN && (
           <Script
             defer

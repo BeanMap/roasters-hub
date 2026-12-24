@@ -9,8 +9,8 @@ export async function generateMetadata({
 }): Promise<Metadata> {
   const { locale } = await params;
   const t = await getTranslations({ locale, namespace: "register" });
-  const title = `${t("registerRoastery")} | Bean Map`;
-  const description = "List your specialty coffee roastery on Bean Map. Reach coffee enthusiasts around the world.";
+  const title = t("registerRoastery");
+  const description = t("roasterMetaDescription");
   return {
     title,
     description,

@@ -1,6 +1,6 @@
 import { Link } from "@/i18n/navigation";
 import Image from "next/image";
-import { notFound, redirect } from "next/navigation";
+import { notFound, permanentRedirect } from "next/navigation";
 import { getTranslations, setRequestLocale } from "next-intl/server";
 import { Header } from "@/components/shared/Header";
 import { Footer } from "@/components/shared/Footer";
@@ -9,12 +9,16 @@ import { CertificationBadge } from "@/components/roasters/CertificationBadge";
 import { RoasterCard } from "@/components/roasters/RoasterCard";
 import { ProfileTracker } from "@/components/roasters/ProfileTracker";
 import { TrackedLink } from "@/components/roasters/TrackedLink";
+import { OpeningHours } from "@/components/shared/OpeningHours";
+import { PlaceLocation } from "@/components/shared/PlaceLocation";
+import { countryLabel, originLabel } from "@/lib/countries";
+import { parseOpeningHours, toSchemaOpeningHours } from "@/lib/opening-hours";
 import { ReviewSection } from "@/components/shared/ReviewSection";
 import { ImageGallery } from "@/components/shared/ImageGallery";
 import { AddPhotoButton } from "@/components/shared/AddPhotoButton";
 import { SaveRoasterButton } from "@/components/roasters/SaveRoasterButton";
 import { LocalBusinessJsonLd, BreadcrumbJsonLd, ReviewJsonLd } from "@/components/shared/JsonLd";
-import { buildAlternates, buildOgImage, buildOpenGraph, seoKeywords } from "@/lib/seo";
+import { buildAlternates, buildCanonical, buildOgImage, buildOpenGraph, localePath, seoKeywords } from "@/lib/seo";
 import { db } from "@/lib/db";
 import type { Metadata } from "next";
 import { CARD_IMAGE } from "@/lib/card-image";
@@ -42,27 +46,22 @@ export async function generateMetadata({
 }): Promise<Metadata> {
   const { slug, locale } = await params;
   setRequestLocale(locale);
-  const roaster = await db.roaster.findUnique({ where: { slug } });
-  if (!roaster) {
-    const t = await getTranslations({ locale, namespace: "profiles" });
-    return { title: t("roasterNotFound") };
-  }
-
   const t = await getTranslations({ locale, namespace: "profiles" });
+  const roaster = await db.roaster.findUnique({
+    where: { slug, status: "VERIFIED" },
+    select: { name: true, city: true, country: true, countryCode: true, description: true, coverImageUrl: true, images: CARD_IMAGE },
+  });
+  if (!roaster) return { title: t("roasterNotFound"), robots: { index: false } };
+
   const title = t("roasterMetaTitle", { name: roaster.name, city: roaster.city });
-  const description = roaster.description || t("roasterMetaDescription", { name: roaster.name, city: roaster.city, country: roaster.country });
+  const description =
+    roaster.description ||
+    t("roasterMetaDescription", { name: roaster.name, city: roaster.city, country: countryLabel(roaster.countryCode, locale, roaster.country) });
 
-  const primaryImageUrl = (
-    await db.roaster.findUnique({
-      where: { slug },
-      select: { coverImageUrl: true, images: { orderBy: { sortOrder: "asc" }, take: 1 } },
-    })
-  )?.images[0]?.url || null;
-
-  const ogImageUrl = primaryImageUrl || roaster.coverImageUrl;
+  const ogImageUrl = roaster.images[0]?.url || roaster.coverImageUrl;
 
   const ogImages = ogImageUrl
-    ? [buildOgImage(ogImageUrl, `${roaster.name} roastery`)]
+    ? [buildOgImage(ogImageUrl, roaster.name)]
     : undefined;
 
   return {
@@ -100,11 +99,11 @@ export default async function RoasterProfilePage({
   const roaster = await db.roaster.findUnique({
     where: { slug },
     include: {
-      images: { orderBy: { sortOrder: "asc" }, take: 1 },
+      images: CARD_IMAGE,
       servedAt: {
         include: {
           cafe: {
-            select: { id: true, name: true, slug: true, city: true, country: true },
+            select: { id: true, name: true, slug: true, city: true, country: true, countryCode: true },
           },
         },
         where: {
@@ -113,9 +112,10 @@ export default async function RoasterProfilePage({
       },
     },
   });
-  if (!roaster) {
+  // Pending and rejected submissions are not public.
+  if (!roaster || roaster.status !== "VERIFIED") {
     const slugRedirect = await db.slugRedirect.findUnique({ where: { fromSlug: slug } });
-    if (slugRedirect?.entityType === "roaster") redirect(`/roasters/${slugRedirect.toSlug}`);
+    if (slugRedirect?.entityType === "roaster") permanentRedirect(localePath(locale, `/roasters/${slugRedirect.toSlug}`));
     notFound();
   }
 
@@ -162,9 +162,11 @@ export default async function RoasterProfilePage({
   const primaryImage = roaster.images[0];
   const imageUrl = primaryImage?.url || roaster.coverImageUrl;
   const isVerified = roaster.status === "VERIFIED";
-  const baseUrl = process.env.NEXT_PUBLIC_APP_URL || "https://beanmap.pl";
-  const profileUrl = `${baseUrl}/roasters/${slug}`;
-  const sameAs = [roaster.website, roaster.instagram].filter(Boolean) as string[];
+  const country = countryLabel(roaster.countryCode, locale, roaster.country);
+  const instagram = roaster.instagram?.replace(/^@/, "");
+  const hours = parseOpeningHours(roaster.openingHours);
+  const profileUrl = buildCanonical(locale, `/roasters/${slug}`);
+  const sameAs = [roaster.website, instagram && `https://instagram.com/${instagram}`].filter(Boolean) as string[];
 
   return (
     <>
@@ -174,8 +176,12 @@ export default async function RoasterProfilePage({
         description={roaster.description}
         address={roaster.address}
         city={roaster.city}
-        country={roaster.country}
-        image={primaryImage?.url}
+        country={roaster.countryCode}
+        image={imageUrl}
+        lat={roaster.lat}
+        lng={roaster.lng}
+        openingHours={toSchemaOpeningHours(roaster.openingHours)}
+        rating={avgRating !== null ? { average: avgRating, count: approvedReviews.length } : null}
         telephone={roaster.phone}
         email={roaster.email}
         sameAs={sameAs}
@@ -183,8 +189,8 @@ export default async function RoasterProfilePage({
       />
       <BreadcrumbJsonLd
         items={[
-          { name: t("home"), url: baseUrl },
-          { name: t("roasters"), url: `${baseUrl}/roasters` },
+          { name: t("home"), url: buildCanonical(locale) },
+          { name: t("roasters"), url: buildCanonical(locale, "/roasters") },
           { name: roaster.name, url: profileUrl },
         ]}
       />
@@ -203,14 +209,14 @@ export default async function RoasterProfilePage({
       <ProfileTracker roasterId={roaster.id} />
 
       {/* Breadcrumb */}
-      <div className="max-w-7xl mx-auto px-6 pt-8">
+      <div className="w-full max-w-7xl mx-auto px-6 pt-8">
         <nav className="flex flex-wrap label-mono text-outline gap-2">
           <Link className="hover:text-primary transition-colors" href="/">{t("home")}</Link>
           <span>›</span>
           <Link className="hover:text-primary transition-colors" href="/roasters">{t("roasters")}</Link>
           <span>›</span>
           <Link className="hover:text-primary transition-colors" href={`/roasters/country/${roaster.countryCode}`}>
-            {roaster.country}
+            {country}
           </Link>
           <span>›</span>
           <span className="text-on-surface">{roaster.name}</span>
@@ -224,7 +230,7 @@ export default async function RoasterProfilePage({
           {imageUrl && (
             <Image
               src={imageUrl}
-              alt={primaryImage?.alt || `${roaster.name} roastery`}
+              alt={primaryImage?.alt || roaster.name}
               fill
               className="object-cover opacity-80"
               sizes="(max-width: 1280px) 100vw, 1280px"
@@ -246,7 +252,10 @@ export default async function RoasterProfilePage({
             <svg className="w-5 h-5 text-primary-fixed-dim" fill="currentColor" viewBox="0 0 24 24">
               <path d="M12 2C8.13 2 5 5.13 5 9c0 5.25 7 13 7 13s7-7.75 7-13c0-3.87-3.13-7-7-7zm0 9.5c-1.38 0-2.5-1.12-2.5-2.5s1.12-2.5 2.5-2.5 2.5 1.12 2.5 2.5-1.12 2.5-2.5 2.5z" />
             </svg>
-            {flag} {roaster.city} — {roaster.country}
+            {flag} {roaster.city} — {country}
+            {avgRating !== null && (
+              <span className="ml-2 text-[#f2a77d]">★ {avgRating.toFixed(1)} · {t("reviewCount", { count: approvedReviews.length })}</span>
+            )}
           </div>
         </div>
       </header>
@@ -257,18 +266,20 @@ export default async function RoasterProfilePage({
         {/* Left Column */}
         <div className="space-y-16">
           {/* About */}
-          <section>
-            <h2 className="text-[clamp(1.75rem,3vw,2.5rem)] mb-6">{t("about", { name: roaster.name })}</h2>
-            <p className="text-lg md:text-xl leading-relaxed text-on-surface-variant max-w-[62ch]">
-              {roaster.description}
-            </p>
-          </section>
+          {roaster.description && (
+            <section>
+              <h2 className="text-[clamp(1.75rem,3vw,2.5rem)] mb-6">{t("about", { name: roaster.name })}</h2>
+              <p className="text-lg md:text-xl leading-relaxed text-on-surface-variant max-w-[62ch] whitespace-pre-line">
+                {roaster.description}
+              </p>
+            </section>
+          )}
 
           {/* Gallery */}
           {galleryImages.length > 0 && (
             <section>
               <h2 className="text-[clamp(1.75rem,3vw,2.5rem)] mb-6">{t("photos")}</h2>
-              <ImageGallery images={galleryImages} />
+              <ImageGallery images={galleryImages} name={roaster.name} />
             </section>
           )}
 
@@ -276,28 +287,18 @@ export default async function RoasterProfilePage({
             <AddPhotoButton entityType="ROASTER" entityId={roaster.id} />
           </div>
 
-          {/* Location Map Link */}
-          {roaster.lat && roaster.lng && (
+          {roaster.lat !== null && roaster.lng !== null && (
+            <PlaceLocation
+              lat={roaster.lat}
+              lng={roaster.lng}
+              address={[roaster.address, roaster.city, country].filter(Boolean).join(", ")}
+            />
+          )}
+
+          {hours && (
             <section>
-              <h2 className="text-[clamp(1.75rem,3vw,2.5rem)] mb-6">{t("location")}</h2>
-              <a
-                href={`/map?lat=${roaster.lat}&lng=${roaster.lng}&zoom=14&name=${encodeURIComponent(roaster.name)}`}
-                className="block bg-surface-container rounded-2xl overflow-hidden border border-outline-variant/10 hover:border-primary/30 transition-colors group"
-              >
-                <div className="aspect-[16/6] bg-surface-container-high relative flex items-center justify-center">
-                  <div className="absolute inset-0 bg-[url('https://tile.openstreetmap.org/12/${Math.floor((roaster.lng + 180) / 360 * (1 << 12))}/${Math.floor((1 - Math.log(Math.tan(roaster.lat * Math.PI / 180) + 1 / Math.cos(roaster.lat * Math.PI / 180)) / Math.PI) / 2 * (1 << 12))}.png')] opacity-30 bg-cover bg-center" />
-                  <div className="relative z-10 flex flex-col items-center gap-3">
-                    <div className="w-12 h-12 rounded-full bg-primary flex items-center justify-center shadow-lg group-hover:scale-110 transition-transform">
-                      <svg className="w-6 h-6 text-white" fill="currentColor" viewBox="0 0 24 24">
-                        <path d="M12 2C8.13 2 5 5.13 5 9c0 5.25 7 13 7 13s7-7.75 7-13c0-3.87-3.13-7-7-7z" />
-                      </svg>
-                    </div>
-                    <span className="text-on-surface-variant text-sm group-hover:text-primary transition-colors">
-                      {t("viewOnMap")}
-                    </span>
-                  </div>
-                </div>
-              </a>
+              <h2 className="text-[clamp(1.75rem,3vw,2.5rem)] mb-6">{t("openingHours")}</h2>
+              <OpeningHours view={hours} />
             </section>
           )}
 
@@ -310,7 +311,7 @@ export default async function RoasterProfilePage({
               <div className="flex flex-wrap gap-3">
                 {roaster.origins.map((origin) => (
                   <span key={origin} className="bg-surface-container-high px-4 py-2 rounded-full text-sm font-medium">
-                    {origin}
+                    {originLabel(origin, locale)}
                   </span>
                 ))}
               </div>
@@ -351,7 +352,7 @@ export default async function RoasterProfilePage({
                   >
                     <p className="font-medium">{cafe.name}</p>
                     <p className="text-sm text-on-surface-variant/60">
-                      {cafe.city}, {cafe.country}
+                      {cafe.city}, {countryLabel(cafe.countryCode, locale, cafe.country)}
                     </p>
                   </Link>
                 ))}
@@ -381,14 +382,14 @@ export default async function RoasterProfilePage({
                   <svg className="w-5 h-5 text-on-surface-variant/40 mt-0.5" fill="currentColor" viewBox="0 0 24 24">
                     <path d="M12 2C8.13 2 5 5.13 5 9c0 5.25 7 13 7 13s7-7.75 7-13c0-3.87-3.13-7-7-7z" />
                   </svg>
-                  <p className="text-sm text-on-surface-variant">{roaster.city}, {roaster.country}</p>
+                  <p className="text-sm text-on-surface-variant">{[roaster.address, roaster.city, country].filter(Boolean).join(", ")}</p>
                 </div>
                 {roaster.email && (
                   <div className="flex items-start gap-3">
                     <svg className="w-5 h-5 text-on-surface-variant/40 mt-0.5" fill="currentColor" viewBox="0 0 24 24">
                       <path d="M20 4H4c-1.1 0-1.99.9-1.99 2L2 18c0 1.1.9 2 2 2h16c1.1 0 2-.9 2-2V6c0-1.1-.9-2-2-2zm0 4l-8 5-8-5V6l8 5 8-5v2z" />
                     </svg>
-                    <p className="text-sm text-on-surface-variant">{roaster.email}</p>
+                    <a href={`mailto:${roaster.email}`} className="text-sm text-on-surface-variant hover:text-primary transition-colors break-all">{roaster.email}</a>
                   </div>
                 )}
               </div>
@@ -420,12 +421,12 @@ export default async function RoasterProfilePage({
               {roaster.instagram && (
                 <div className="flex items-center justify-between mt-8 pt-8 border-t border-surface-container">
                   <TrackedLink
-                    href={`https://instagram.com/${roaster.instagram}`}
+                    href={`https://instagram.com/${instagram}`}
                     roasterId={roaster.id}
                     eventType="CONTACT_CLICK"
                     className="text-on-surface-variant/60 hover:text-primary transition-colors text-sm"
                   >
-                    @{roaster.instagram}
+                    @{instagram}
                   </TrackedLink>
                 </div>
               )}
@@ -441,10 +442,10 @@ export default async function RoasterProfilePage({
             <div className="flex justify-between items-end mb-12">
               <div>
                 <h3 className="font-headline text-4xl tracking-tight mb-2">
-                  {t("discoverCountry", { country: roaster.country })}
+                  {t("discoverCountry", { country })}
                 </h3>
                 <p className="text-on-surface-variant/60 font-light">
-                  {t("moreRoastersInCountry", { country: roaster.country })}
+                  {t("moreRoastersInCountry", { country })}
                 </p>
               </div>
               <Link

@@ -1,5 +1,6 @@
 import { Link } from "@/i18n/navigation";
-import { useTranslations } from "next-intl";
+import { useLocale, useTranslations } from "next-intl";
+import { countryLabel } from "@/lib/countries";
 import { VerifiedBadge } from "@/components/roasters/VerifiedBadge";
 import { ImageWithFallback } from "@/components/roasters/ImageWithFallback";
 import { ImagePlaceholder } from "@/components/shared/ImagePlaceholder";
@@ -11,6 +12,7 @@ type CafeCardProps = {
   description: string | null;
   city: string;
   country: string;
+  countryCode: string;
   coverImageUrl: string | null;
   status: string;
   _count: { roasters: number; reviews: number };
@@ -19,6 +21,7 @@ type CafeCardProps = {
 
 export function CafeCard({ cafe }: { cafe: CafeCardProps }) {
   const t = useTranslations("filters");
+  const locale = useLocale();
   const isVerified = cafe.status === "VERIFIED";
 
   return (
@@ -44,7 +47,7 @@ export function CafeCard({ cafe }: { cafe: CafeCardProps }) {
         </div>
         <div className="pt-4 flex-1 flex flex-col">
           <p className="label-mono text-outline truncate">
-            {cafe.city} — {cafe.country}
+            {cafe.city} — {countryLabel(cafe.countryCode, locale, cafe.country)}
           </p>
           <h3 className="mt-1.5 text-[1.375rem] leading-[1.1] text-on-surface group-hover:text-primary transition-colors">
             {cafe.name}

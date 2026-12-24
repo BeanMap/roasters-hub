@@ -1,6 +1,6 @@
 "use server";
 
-import { revalidatePath } from "next/cache";
+import { revalidateLocalized } from "@/lib/revalidate-localized";
 import { db } from "@/lib/db";
 import { requireCafeOwner } from "@/lib/auth";
 import type { ActionResult } from "@/types/actions";
@@ -14,8 +14,8 @@ export async function addCafeRoasterRelation(
   try {
     await requireCafeOwner(cafeId);
     await db.cafeRoasterRelation.create({ data: { cafeId, roasterId } });
-    revalidatePath(`/cafes/${cafeSlug}`);
-    revalidatePath(`/roasters/${roasterSlug}`);
+    revalidateLocalized(`/cafes/${cafeSlug}`);
+    revalidateLocalized(`/roasters/${roasterSlug}`);
     return { success: true, data: undefined };
   } catch (error) {
     console.error("[addCafeRoasterRelation]", error);
@@ -37,8 +37,8 @@ export async function removeCafeRoasterRelation(
     await db.cafeRoasterRelation.delete({
       where: { cafeId_roasterId: { cafeId, roasterId } },
     });
-    revalidatePath(`/cafes/${cafeSlug}`);
-    revalidatePath(`/roasters/${roasterSlug}`);
+    revalidateLocalized(`/cafes/${cafeSlug}`);
+    revalidateLocalized(`/roasters/${roasterSlug}`);
     return { success: true, data: undefined };
   } catch (error) {
     console.error("[removeCafeRoasterRelation]", error);

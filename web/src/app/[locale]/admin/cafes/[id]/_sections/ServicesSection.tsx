@@ -2,6 +2,7 @@
 
 import { useState, KeyboardEvent } from "react"
 import { adminUpdateCafe } from "@/actions/cafe.actions"
+import { normalizeAmenities } from "@/lib/amenities"
 import { CAFE_SERVICES } from "@/constants/cafe-services"
 import { adminInput, SectionHeader, Field, Hint, SaveButton } from "./_shared"
 
@@ -25,7 +26,7 @@ const SERVICE_GROUPS = Array.from(
 export function ServicesSection({ cafeId, initial }: Props) {
   const [serving, setServing] = useState<string[]>(initial.serving)
   const [servingInput, setServingInput] = useState("")
-  const [services, setServices] = useState<string[]>(initial.services)
+  const [services, setServices] = useState<string[]>(() => normalizeAmenities(initial.services))
   const [saving, setSaving] = useState(false)
   const [saved, setSaved] = useState(false)
   const [saveError, setSaveError] = useState<string | null>(null)

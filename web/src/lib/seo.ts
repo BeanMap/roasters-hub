@@ -1,21 +1,30 @@
-const LOCALES = ["en", "pl", "de"] as const;
+import { routing } from "@/i18n/routing";
 
 export function getBaseUrl() {
-  return process.env.NEXT_PUBLIC_APP_URL || "https://beanmap.pl";
+  return (process.env.NEXT_PUBLIC_APP_URL || "https://beanmap.pl").replace(/\/$/, "");
+}
+
+/** Path as visitors see it: no prefix for the default locale ("/cafes", "/en/cafes"). */
+export function localePath(locale: string, path = "") {
+  const clean = path === "/" ? "" : path;
+  const prefix = locale === routing.defaultLocale ? "" : `/${locale}`;
+  return `${prefix}${clean}` || "/";
 }
 
 export function buildCanonical(locale: string, path?: string) {
-  const segment = path ? `/${locale}${path}` : `/${locale}`;
-  return `${getBaseUrl()}${segment}`;
+  const local = localePath(locale, path);
+  return local === "/" ? getBaseUrl() : `${getBaseUrl()}${local}`;
+}
+
+export function buildLanguages(path?: string): Record<string, string> {
+  return {
+    ...Object.fromEntries(routing.locales.map((l) => [l, buildCanonical(l, path)])),
+    "x-default": buildCanonical(routing.defaultLocale, path),
+  };
 }
 
 export function buildAlternates(locale: string, path?: string) {
-  const canonical = buildCanonical(locale, path);
-  const languages: Record<string, string> = {};
-  for (const l of LOCALES) {
-    languages[l] = path ? `${getBaseUrl()}/${l}${path}` : `${getBaseUrl()}/${l}`;
-  }
-  return { canonical, languages };
+  return { canonical: buildCanonical(locale, path), languages: buildLanguages(path) };
 }
 
 export function buildOgImage(
@@ -40,11 +49,11 @@ export function buildOpenGraph(
 ) {
   return {
     type,
-    locale: "en_US",
     siteName: "Bean Map",
     title,
     description,
-    ...(images?.length ? { images } : {}),
+    // Page-level openGraph replaces the root one, so the default image must be repeated here.
+    images: images?.length ? images : [defaultOgImage()],
   };
 }
 

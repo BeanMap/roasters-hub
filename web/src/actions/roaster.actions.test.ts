@@ -2,6 +2,7 @@ import { describe, it, expect, vi, beforeEach } from "vitest";
 
 vi.mock("next/cache", () => ({
   revalidatePath: vi.fn(),
+  revalidateTag: vi.fn(),
 }));
 
 vi.mock("@/lib/db", () => ({
@@ -16,6 +17,11 @@ vi.mock("@/lib/slug", () => ({
   generateUniqueSlug: vi.fn(),
 }));
 
+
+vi.mock("@/lib/auth", () => ({
+  ensureUserProfile: vi.fn(),
+  requireRoasterOwner: vi.fn(),
+}));
 
 vi.mock("@/lib/email", () => ({
   sendNewRegistrationNotification: vi.fn(),
@@ -187,7 +193,7 @@ describe("createRoasterRegistration", () => {
     const fd = makeFormData(validData);
     await createRoasterRegistration(fd);
 
-    expect(mockRevalidatePath).toHaveBeenCalledWith("/admin/pending");
+    expect(mockRevalidatePath).toHaveBeenCalledWith("/pl/admin/pending");
   });
 
   it("calls sendNewRegistrationNotification with name, city, country", async () => {
@@ -195,6 +201,7 @@ describe("createRoasterRegistration", () => {
     await createRoasterRegistration(fd);
 
     expect(mockSendNotification).toHaveBeenCalledWith({
+      kind: "roaster",
       name: "Rocket Roasters",
       city: "Warsaw",
       country: "Poland",

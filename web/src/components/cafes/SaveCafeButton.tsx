@@ -2,12 +2,14 @@
 
 import { useEffect, useState, useTransition } from "react";
 import { useAuth, SignInButton } from "@clerk/nextjs";
+import { useTranslations } from "next-intl";
 import { isCafeSaved, saveCafe, unsaveCafe } from "@/actions/saved-cafe.actions";
 
 const buttonBase =
   "w-full py-3.5 rounded-lg font-medium text-sm transition-all flex items-center justify-center gap-2";
 
 export function SaveCafeButton({ cafeId }: { cafeId: string }) {
+  const t = useTranslations("profiles");
   const { isSignedIn } = useAuth();
   const [saved, setSaved] = useState(false);
   const [isPending, startTransition] = useTransition();
@@ -48,7 +50,7 @@ export function SaveCafeButton({ cafeId }: { cafeId: string }) {
           <svg className="w-4 h-4" fill="none" stroke="currentColor" strokeWidth={2} viewBox="0 0 24 24" aria-hidden>
             <path strokeLinecap="round" strokeLinejoin="round" d="M5 5a2 2 0 012-2h10a2 2 0 012 2v16l-7-3.5L5 21V5z" />
           </svg>
-          Save Cafe
+          {t("saveCafe")}
         </button>
       </SignInButton>
     );
@@ -63,7 +65,7 @@ export function SaveCafeButton({ cafeId }: { cafeId: string }) {
           ? "bg-primary/10 text-primary border border-primary/20"
           : "border border-outline text-on-surface-variant hover:bg-surface-container-low"
       } disabled:opacity-50`}
-      title={saved ? "Remove from saved" : "Save this cafe"}
+      aria-pressed={saved}
     >
       <svg
         className="w-4 h-4"
@@ -78,7 +80,7 @@ export function SaveCafeButton({ cafeId }: { cafeId: string }) {
           d="M5 5a2 2 0 012-2h10a2 2 0 012 2v16l-7-3.5L5 21V5z"
         />
       </svg>
-      {isPending ? "..." : saved ? "Saved" : "Save Cafe"}
+      {isPending ? "…" : saved ? t("savedRoaster") : t("saveCafe")}
     </button>
   );
 }

@@ -2,6 +2,7 @@
 
 import { useState, useCallback, useEffect } from "react";
 import Image from "next/image";
+import { useTranslations } from "next-intl";
 
 interface GalleryImage {
   id: string;
@@ -11,13 +12,17 @@ interface GalleryImage {
 
 export function ImageLightbox({
   images,
+  name,
   initialIndex,
   onClose,
 }: {
   images: GalleryImage[];
+  name: string;
   initialIndex: number;
   onClose: () => void;
 }) {
+  const t = useTranslations("common");
+  const tp = useTranslations("profiles");
   const [index, setIndex] = useState(initialIndex);
 
   const prev = useCallback(() => {
@@ -44,13 +49,17 @@ export function ImageLightbox({
 
   return (
     <div
-      className="fixed inset-0 z-50 flex items-center justify-center bg-black/90"
+      role="dialog"
+      aria-modal="true"
+      aria-label={tp("photos")}
+      className="fixed inset-0 z-[1100] flex items-center justify-center bg-black/90"
       onClick={onClose}
     >
       <button
         onClick={onClose}
         className="absolute top-4 right-4 z-10 text-white text-2xl hover:opacity-70"
-        aria-label="Close"
+        aria-label={t("close")}
+        autoFocus
       >
         ✕
       </button>
@@ -63,7 +72,7 @@ export function ImageLightbox({
               prev();
             }}
             className="absolute left-4 z-10 text-white text-3xl hover:opacity-70 px-2"
-            aria-label="Previous"
+            aria-label={t("previous")}
           >
             ‹
           </button>
@@ -73,7 +82,7 @@ export function ImageLightbox({
               next();
             }}
             className="absolute right-4 z-10 text-white text-3xl hover:opacity-70 px-2"
-            aria-label="Next"
+            aria-label={t("next")}
           >
             ›
           </button>
@@ -86,7 +95,7 @@ export function ImageLightbox({
       >
         <Image
           src={images[index].url}
-          alt={""}
+          alt={tp("photoOf", { name, n: index + 1 })}
           width={1200}
           height={900}
           className="max-h-[90vh] w-auto object-contain rounded"

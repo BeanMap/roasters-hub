@@ -6,7 +6,7 @@ import { NewsletterForm } from "@/components/shared/NewsletterForm";
 import { RoasterCard } from "@/components/roasters/RoasterCard";
 import { HeroVideo } from "@/components/shared/HeroVideo";
 import { OrganizationJsonLd } from "@/components/shared/JsonLd";
-import { buildAlternates, buildOpenGraph, seoKeywords } from "@/lib/seo";
+import { getBaseUrl, buildAlternates, buildOpenGraph, seoKeywords } from "@/lib/seo";
 import { db } from "@/lib/db";
 import type { Metadata } from "next";
 import { CARD_IMAGE } from "@/lib/card-image";
@@ -81,7 +81,7 @@ export default async function HomePage({
     <>
       <OrganizationJsonLd
         name="Bean Map"
-        url={process.env.NEXT_PUBLIC_APP_URL || "https://beanmap.pl"}
+        url={getBaseUrl()}
         description={t("heroDesc")}
       />
       <Header />

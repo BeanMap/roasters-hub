@@ -2,11 +2,19 @@ interface JsonLdProps {
   data: Record<string, unknown>;
 }
 
+/**
+ * JSON for an inline <script>. Escapes "<": names, descriptions and reviews are
+ * user input, and a literal "</script>" would otherwise end the tag and run as HTML.
+ */
+export function serializeJsonLd(data: Record<string, unknown>): string {
+  return JSON.stringify(data).replace(/</g, "\\u003c");
+}
+
 export function JsonLd({ data }: JsonLdProps) {
   return (
     <script
       type="application/ld+json"
-      dangerouslySetInnerHTML={{ __html: JSON.stringify(data) }}
+      dangerouslySetInnerHTML={{ __html: serializeJsonLd(data) }}
     />
   );
 }
@@ -47,6 +55,10 @@ interface LocalBusinessJsonLdProps {
   email?: string | null;
   sameAs?: string[];
   type?: "Store" | "CafeOrCoffeeShop";
+  lat?: number | null;
+  lng?: number | null;
+  openingHours?: string[];
+  rating?: { average: number; count: number } | null;
 }
 
 export function LocalBusinessJsonLd({
@@ -61,6 +73,10 @@ export function LocalBusinessJsonLd({
   email,
   sameAs,
   type = "Store",
+  lat,
+  lng,
+  openingHours,
+  rating,
 }: LocalBusinessJsonLdProps) {
   const addressLocality = city ?? undefined;
   const addressCountry = country ?? undefined;
@@ -75,6 +91,19 @@ export function LocalBusinessJsonLd({
     ...(telephone ? { telephone } : {}),
     ...(email ? { email } : {}),
     ...(sameAs?.length ? { sameAs } : {}),
+    ...(lat != null && lng != null
+      ? { geo: { "@type": "GeoCoordinates", latitude: lat, longitude: lng } }
+      : {}),
+    ...(openingHours?.length ? { openingHours } : {}),
+    ...(rating
+      ? {
+          aggregateRating: {
+            "@type": "AggregateRating",
+            ratingValue: Number(rating.average.toFixed(1)),
+            reviewCount: rating.count,
+          },
+        }
+      : {}),
   };
 
   if (address || addressLocality || addressCountry) {

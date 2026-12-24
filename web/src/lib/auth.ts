@@ -2,20 +2,38 @@ import { auth, currentUser } from "@clerk/nextjs/server";
 import { redirect } from "next/navigation";
 
 /**
- * Ensure a UserProfile exists in the DB for the given Clerk user.
- * Creates on first call (lazy bootstrap), updates email/role on subsequent calls.
+ * Make sure the signed-in Clerk user has a UserProfile row.
+ *
+ * Everything a user owns (saved places, reviews, photos, businesses) has a
+ * foreign key to user_profiles, so call this before writing any of it. Nothing
+ * else creates the row: without it the first save/upload/review of a regular
+ * user fails.
  */
-async function ensureUserProfile(
-  userId: string,
-  email: string,
-  role: "ADMIN" | "ROASTER" | "CAFE",
-) {
+export async function ensureUserProfile(userId: string, role?: "ADMIN"): Promise<void> {
   const { db } = await import("@/lib/db");
-  await db.userProfile.upsert({
+  const existing = await db.userProfile.findUnique({
     where: { id: userId },
-    update: { email, role },
-    create: { id: userId, email, role },
+    select: { email: true, role: true },
   });
+  if (existing?.email && (!role || existing.role === role)) return;
+
+  const user = await currentUser();
+  // `email` is unique and required, so a missing address needs a per-user placeholder.
+  const placeholder = `${userId}@users.beanmap.invalid`;
+  const email = user?.emailAddresses[0]?.emailAddress || placeholder;
+  const write = (address: string) =>
+    db.userProfile.upsert({
+      where: { id: userId },
+      update: { email: address, ...(role ? { role } : {}) },
+      create: { id: userId, email: address, ...(role ? { role } : {}) },
+    });
+  try {
+    await write(email);
+  } catch (error) {
+    // The address belongs to an older profile (e.g. the account was re-created in Clerk).
+    if ((error as { code?: string }).code !== "P2002") throw error;
+    await write(placeholder);
+  }
 }
 
 /**
@@ -34,7 +52,7 @@ export async function requireAdmin(): Promise<string> {
   // Falls back to currentUser() if claims not configured yet
   const roleFromClaims = (sessionClaims as Record<string, unknown>)?.metadata as { role?: string } | undefined;
   if (roleFromClaims?.role === "ADMIN") {
-    await ensureUserProfile(userId, "", "ADMIN");
+    await ensureUserProfile(userId, "ADMIN");
     return userId;
   }
 
@@ -43,7 +61,7 @@ export async function requireAdmin(): Promise<string> {
     throw new Error("Forbidden: admin role required");
   }
 
-  await ensureUserProfile(userId, user.emailAddresses[0]?.emailAddress ?? "", "ADMIN");
+  await ensureUserProfile(userId, "ADMIN");
 
   return userId;
 }
@@ -60,7 +78,7 @@ export async function requireAdminPage(): Promise<string> {
 
   const roleFromClaims = (sessionClaims as Record<string, unknown>)?.metadata as { role?: string } | undefined;
   if (roleFromClaims?.role === "ADMIN") {
-    await ensureUserProfile(userId, "", "ADMIN");
+    await ensureUserProfile(userId, "ADMIN");
     const user = await currentUser();
     return user?.firstName ?? "Admin";
   }
@@ -68,7 +86,7 @@ export async function requireAdminPage(): Promise<string> {
   const user = await currentUser();
   if (!user || user.publicMetadata?.role !== "ADMIN") redirect("/");
 
-  await ensureUserProfile(userId, user.emailAddresses[0]?.emailAddress ?? "", "ADMIN");
+  await ensureUserProfile(userId, "ADMIN");
 
   return user.firstName ?? "Admin";
 }
@@ -82,6 +100,13 @@ export async function requireAuth(): Promise<string> {
   if (!userId) {
     throw new Error("Unauthorized: not signed in");
   }
+  return userId;
+}
+
+/** requireAuth() + a guaranteed UserProfile row. Use before writing user-owned data. */
+export async function requireUser(): Promise<string> {
+  const userId = await requireAuth();
+  await ensureUserProfile(userId);
   return userId;
 }
 

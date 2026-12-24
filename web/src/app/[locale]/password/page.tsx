@@ -20,7 +20,9 @@ function PasswordForm() {
   const [error, setError] = useState("");
   const [loading, setLoading] = useState(false);
   const searchParams = useSearchParams();
-  const redirect = searchParams.get("redirect") || "/";
+  // Same-site paths only: "https://evil…", "//evil…" and "javascript:…" fall back to home.
+  const target = searchParams.get("redirect") ?? "";
+  const redirect = /^\/(?![\/\\])/.test(target) ? target : "/";
 
   async function handleSubmit(e: React.FormEvent) {
     e.preventDefault();

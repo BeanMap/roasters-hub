@@ -4,20 +4,22 @@ import { useSyncExternalStore } from "react";
 import { MapContainer, TileLayer, Marker } from "react-leaflet";
 import L from "leaflet";
 import "leaflet/dist/leaflet.css";
+import { cn } from "@/lib/utils";
+import { MAP_ATTRIBUTION, MAP_TILE_URL } from "@/lib/map-tiles";
 
 const ICON = new L.DivIcon({
   className: "mini-map-marker",
   html: `<div style="
-    background: #d97706;
+    background: var(--color-primary);
     width: 28px;
     height: 28px;
     border-radius: 50% 50% 50% 0;
     transform: rotate(-45deg);
     border: 3px solid white;
-    box-shadow: 0 2px 8px rgba(151,68,0,0.4);
+    box-shadow: 0 2px 8px rgba(31,22,17,0.4);
   "></div>`,
   iconSize: [28, 28],
-  iconAnchor: [14, 28],
+  iconAnchor: [14, 34],
 });
 
 const subscribe = () => () => {};
@@ -27,24 +29,20 @@ const getServerSnapshot = () => false;
 interface MiniMapProps {
   lat: number;
   lng: number;
+  className?: string;
 }
 
-export function MiniMap({ lat, lng }: MiniMapProps) {
-  const mounted = useSyncExternalStore(
-    subscribe,
-    getSnapshot,
-    getServerSnapshot,
-  );
+export function MiniMap({ lat, lng, className }: MiniMapProps) {
+  const mounted = useSyncExternalStore(subscribe, getSnapshot, getServerSnapshot);
+  const box = cn("h-[200px] w-full overflow-hidden rounded-lg", className);
 
-  if (!mounted) {
-    return (
-      <div className="h-[200px] w-full animate-pulse rounded-lg bg-gray-100" />
-    );
-  }
+  if (!mounted) return <div className={cn(box, "animate-pulse bg-surface-container")} />;
 
   return (
-    <div className="h-[200px] w-full overflow-hidden rounded-lg border border-gray-200">
+    <div className={cn(box, "relative z-0 border border-outline-variant")}>
       <MapContainer
+        // Leaflet only reads the center once; remount when the address changes.
+        key={`${lat},${lng}`}
         center={[lat, lng]}
         zoom={15}
         className="h-full w-full"
@@ -53,10 +51,10 @@ export function MiniMap({ lat, lng }: MiniMapProps) {
         scrollWheelZoom={false}
         doubleClickZoom={false}
         touchZoom={false}
-        attributionControl={false}
+        keyboard={false}
       >
-        <TileLayer url="https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png" />
-        <Marker position={[lat, lng]} icon={ICON} />
+        <TileLayer url={MAP_TILE_URL} attribution={MAP_ATTRIBUTION} className="map-tiles" />
+        <Marker position={[lat, lng]} icon={ICON} interactive={false} />
       </MapContainer>
     </div>
   );

@@ -11,6 +11,21 @@ Kanon stanu zadań: ten plik. Aktualizuj po każdej sesji (agent lub developer).
 
 ## NOW
 
+### Przegląd całego portalu — 2026-12-24 — (@MN)
+
+> **Raport:** `.tmp/audit-2026-12-24.md` · **Branch:** `feat/mn-portal-overhaul`
+
+- [x] [CRITICAL] **Panel użytkownika** — `/dashboard/*` zwracał 500; przebudowany w `[locale]/dashboard` (PL/EN/DE, godziny, udogodnienia, wiele miejsc) (@MN)
+- [x] [CRITICAL] **Odświeżanie stron po zmianach** — `lib/revalidate-localized.ts` zamiast `revalidatePath` (@MN)
+- [x] [HIGH] **Mapa** — `components/map/PlacesMap.tsx`: grupowanie pinezek, lokalizacja użytkownika, kafelki OSM (@MN)
+- [x] [HIGH] **Filtr udogodnień kawiarni** — `lib/amenities.ts`: jeden słownik dla importu i formularzy (@MN)
+- [x] [HIGH] **Profile** — godziny otwarcia i lokalizacja (`OpeningHours.tsx`, `PlaceLocation.tsx`), 404 dla niezweryfikowanych (@MN)
+- [x] [HIGH] **Wypisanie z newslettera** — `api/newsletter/unsubscribe` (@MN)
+- [x] [HIGH] **Logowanie w języku strony** — `[locale]/sign-in`, `[locale]/sign-up` (@MN)
+- [ ] [P1] **Sprawdzić panel po zalogowaniu na preview i zmergować `feat/mn-portal-overhaul`** (@MN)
+- [ ] [P2] **Kafelki mapy** — płatny dostawca przed większym ruchem (`NEXT_PUBLIC_MAP_TILE_URL`) (@MN)
+- [ ] [P2] **Newsletter digest** — brak harmonogramu wysyłki (cron) (@MN)
+
 ### UX Consistency: Roasters ↔ Cafes — (@AGENT) ✅ **COMPLETE** (merged to main)
 
 > **Session:** 2026-04-02 — Audit wykonał: Playwright MCP + kod review
@@ -107,7 +122,7 @@ Kanon stanu zadań: ten plik. Aktualizuj po każdej sesji (agent lub developer).
 
 - [x] [P1] **DB: Cafe + CafeRoasterRelation** — Prisma schema (Cafe, CafeRoasterRelation models), extend Review z cafeId, extend UserProfile z cafeId, extend Roaster z servedAt, migracja (@MN)
 - [x] [P1] **Actions: cafe CRUD + admin + relations** — createCafe, updateCafe, verifyCafe, rejectCafe, addCafeRoasterRelation, removeCafeRoasterRelation, extend review.actions dla kawiarni — z testami Vitest (@MN)
-- [x] [P1] **UI: /cafes catalog + /cafes/[slug] profile** — CafeCard, CafeReviewForm, CafeReviewList, ISR 3600s (@MN)
+- [x] [P1] **UI: /cafes catalog + /cafes/[slug] profile** — CafeCard, CafeReviewForm, ReviewList, ISR 3600s (@MN)
 - [x] [P1] **UI: /register/cafe wizard** — 3-step analogiczny do /register/roaster (@MN)
 - [x] [P2] **UI: Admin /admin/cafes + extend /admin/reviews** — panel moderacji kawiarni, zakładka "Kawiarnie" w reviews (@MN)
 - [x] [P2] **UI: /dashboard/cafe owner panel** — zarządzanie relacjami z palarniami, przeniesienie saved-roasters na /dashboard/saved-roasters (@MN)
@@ -312,6 +327,11 @@ Kanon stanu zadań: ten plik. Aktualizuj po każdej sesji (agent lub developer).
 ---
 
 ## DONE
+
+- [x] [P2] **Wersja PL/EN/DE (modułowo)** — modułowa implementacja i18n (`next-intl`): architektura, routing per locale, tłumaczenia PL/EN/DE dla wszystkich stron użytkownika i admina; locale switcher redesign (PR #59-61) (@AGENT) ✅
+- [x] [P1] **UploadThing: defaultImage + userImage** — nowe endpointy, admin-default pool, user upload z PENDING statusem (@AGENT) ✅
+- [x] [P2] **ImageSortableList** — przeciąganie zdjęć do zmiany kolejności (admin + właściciel) (@AGENT) ✅
+- [x] [P3] **VerifiedOwnerBadge** — odznaka przy zdjęciach dodanych przez właściciela (@AGENT) ✅
 
 - [x] **Performance 2026-11** — strony publiczne naprawdę statyczne/ISR: root layout bez `getLocale()` (dokument w `web/src/components/shared/AppShell.tsx`), stan „zapisane” ładowany w przeglądarce (`SaveRoasterButton`, `SaveCafeButton`) zamiast `auth()` na serwerze, `generateStaticParams` dla profili palarni, cache lokalizacji katalogów (`web/src/lib/catalog-data.ts`), funkcje Vercel w `fra1` obok bazy Neon (`vercel.json`) (@MN) ✅
 - [x] **Wspólne wyszukiwanie i filtrowanie palarni/kawiarni** — jeden panel `web/src/components/shared/CatalogFilters.tsx` (szukaj nazwa/miasto z debounce, kraj → miasto, wspólna oś „Kawa”, chipy dla wszystkich facetów), wspólny pasek wyników `CatalogToolbar` + `ActiveFilters`, wspólna logika URL/zapytań `web/src/lib/catalog.ts` (sort: polecane/A–Z/najnowsze/najwięcej opinii, kompatybilność starych linków), tłumaczenia udogodnień i stylów kawy (@MN) ✅

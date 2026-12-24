@@ -1,3 +1,5 @@
+import { COUNTRIES } from "@/lib/countries";
+
 /**
  * Maps common country names to ISO 3166-1 alpha-2 codes.
  * Used by registration form to auto-resolve countryCode.
@@ -92,6 +94,9 @@ function localizedNames(): Map<string, string> {
       }
     }
   }
+  // Intl also knows retired codes ("UK", "CS"), and the forms use short names
+  // it does not ("RPA", "ZEA"). Our own list decides.
+  for (const c of COUNTRIES) for (const name of [c.en, c.pl, c.de]) map.set(nameKey(name), c.code);
   localizedNameMap = map;
   return map;
 }

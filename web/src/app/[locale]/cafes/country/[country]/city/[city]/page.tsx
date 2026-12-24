@@ -1,11 +1,12 @@
 import { Link } from "@/i18n/navigation";
-import { getTranslations } from "next-intl/server";
+import { getTranslations, setRequestLocale } from "next-intl/server";
 import { Header } from "@/components/shared/Header";
 import { Footer } from "@/components/shared/Footer";
 import { CafeCard } from "@/components/cafes/CafeCard";
 import { ItemListJsonLd } from "@/components/shared/JsonLd";
 import { db } from "@/lib/db";
-import { buildAlternates, buildOpenGraph, buildCanonical, seoKeywords } from "@/lib/seo";
+import { countryLabel } from "@/lib/countries";
+import { buildAlternates, buildOpenGraph, buildCanonical, localePath, seoKeywords } from "@/lib/seo";
 import type { Metadata } from "next";
 import { permanentRedirect } from "next/navigation";
 import { cityUrlSlug, resolveCitySlug } from "@/lib/catalog";
@@ -45,6 +46,7 @@ export async function generateMetadata({
   params: Promise<{ country: string; city: string; locale: string }>;
 }): Promise<Metadata> {
   const { country, city, locale } = await params;
+  setRequestLocale(locale);
   const t = await getTranslations({ locale, namespace: "profiles" });
   const resolved = await findCity(country, city);
   const row = await db.cafe.findFirst({
@@ -63,8 +65,8 @@ export async function generateMetadata({
       alternates: buildAlternates(locale, `/cafes/country/${country}/city/${city}`),
     };
   }
-  const title = t("cityCafesTitle", { city: row.city, country: row.country });
-  const description = t("cityCafesDescription", { city: row.city, country: row.country });
+  const title = t("cityCafesTitle", { city: row.city, country: countryLabel(country, locale, row.country) });
+  const description = t("cityCafesDescription", { city: row.city, country: countryLabel(country, locale, row.country) });
   return {
     title,
     description,
@@ -80,11 +82,12 @@ export default async function CafeCityPage({
   params: Promise<{ country: string; city: string; locale: string }>;
 }) {
   const { country, city, locale } = await params;
+  setRequestLocale(locale);
   const t = await getTranslations({ locale, namespace: "profiles" });
 
   const resolved = await findCity(country, city);
   if (resolved?.redirectTo) {
-    permanentRedirect(`${locale === "en" ? "" : `/${locale}`}/cafes/country/${country}/city/${resolved.redirectTo}`);
+    permanentRedirect(localePath(locale, `/cafes/country/${country}/city/${resolved.redirectTo}`));
   }
 
   const cafes = await db.cafe.findMany({
@@ -109,7 +112,7 @@ export default async function CafeCityPage({
   });
 
   if (cafes.length === 0) {
-    const fallbackCountry = decodeURIComponent(country);
+    const fallbackCountry = countryLabel(country, locale, decodeURIComponent(country));
     const fallbackCity = city.replace(/-/g, " ");
     return (
       <>
@@ -138,7 +141,7 @@ export default async function CafeCityPage({
     );
   }
 
-  const countryName = cafes[0].country;
+  const countryName = countryLabel(country, locale, cafes[0].country);
   const cityName = cafes[0].city;
 
   const cafeIds = cafes.map((c) => c.id);

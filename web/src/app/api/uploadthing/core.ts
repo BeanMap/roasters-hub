@@ -2,9 +2,10 @@ import { z } from "zod";
 import { createUploadthing, type FileRouter } from "uploadthing/next";
 import { UploadThingError } from "uploadthing/server";
 import { auth } from "@clerk/nextjs/server";
-import { revalidatePath } from "next/cache";
+import { revalidateLocalized } from "@/lib/revalidate-localized";
 import { db } from "@/lib/db";
-import { requireAdmin } from "@/lib/auth";
+import { ensureUserProfile, requireAdmin } from "@/lib/auth";
+import { getImageLimits } from "@/lib/image-limits";
 import { revalidateEntity } from "@/lib/revalidation";
 
 const f = createUploadthing();
@@ -13,17 +14,16 @@ export const ourFileRouter = {
   roasterImage: f({
     image: { maxFileSize: "4MB", maxFileCount: 1 },
   })
-    .middleware(async () => {
+    .middleware(async ({ req }) => {
       const { userId } = await auth();
-      if (!userId) throw new Error("Unauthorized");
+      if (!userId) throw new UploadThingError("Unauthorized");
 
-      const profile = await db.userProfile.findUnique({
-        where: { id: userId },
-        select: { ownedRoasters: { select: { id: true } } },
-      });
-      if (!profile?.ownedRoasters.length) throw new Error("No roaster linked");
+      const roasterId = req.headers.get("x-roaster-id");
+      if (!roasterId) throw new UploadThingError("Missing roasterId");
+      const owned = await db.roaster.findFirst({ where: { id: roasterId, ownerId: userId }, select: { id: true } });
+      if (!owned) throw new UploadThingError("Forbidden");
 
-      return { roasterId: profile.ownedRoasters[0].id, userId };
+      return { roasterId, userId };
     })
     .onUploadComplete(async ({ metadata, file }) => {
       await db.image.deleteMany({
@@ -112,7 +112,7 @@ export const ourFileRouter = {
           isDefault: true,
         },
       });
-      revalidatePath("/admin/images");
+      revalidateLocalized("/admin/images");
       return { url: file.ufsUrl };
     }),
 
@@ -124,41 +124,19 @@ export const ourFileRouter = {
     .middleware(async ({ input }) => {
       const { userId } = await auth();
       if (!userId) throw new UploadThingError("Unauthorized");
+      await ensureUserProfile(userId);
+      const limits = await getImageLimits(input.entityType, input.entityId, userId);
+      if (limits.total >= limits.maxTotal || limits.userTotal >= limits.maxPerUser) {
+        throw new UploadThingError("Image limit reached");
+      }
 
       return { userId, entityType: input.entityType, entityId: input.entityId };
     })
     .onUploadComplete(async ({ metadata, file }) => {
       try {
-        const [settings, total, userTotal] = await Promise.all([
-          db.appSettings.findUnique({ where: { id: "singleton" } }),
-          db.image.count({
-            where: {
-              entityType: metadata.entityType,
-              ...(metadata.entityType === "ROASTER"
-                ? { roasterId: metadata.entityId }
-                : { cafeId: metadata.entityId }),
-              status: { not: "REJECTED" },
-            },
-          }),
-          db.image.count({
-            where: {
-              entityType: metadata.entityType,
-              ...(metadata.entityType === "ROASTER"
-                ? { roasterId: metadata.entityId }
-                : { cafeId: metadata.entityId }),
-              uploadedById: metadata.userId,
-            },
-          }),
-        ]);
-
-        const maxTotal = settings?.imageMaxTotal ?? 10;
-        const maxPerUser = settings?.imageMaxPerUser ?? 1;
-
-        if (total >= maxTotal) {
-          throw new UploadThingError(`Image limit reached for this entity (${maxTotal})`);
-        }
-        if (userTotal >= maxPerUser) {
-          throw new UploadThingError(`You've reached the upload limit per entity (${maxPerUser})`);
+        const limits = await getImageLimits(metadata.entityType, metadata.entityId, metadata.userId);
+        if (limits.total >= limits.maxTotal || limits.userTotal >= limits.maxPerUser) {
+          throw new UploadThingError("Image limit reached");
         }
 
         await db.image.create({

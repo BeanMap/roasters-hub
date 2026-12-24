@@ -1,19 +1,21 @@
 import { clerkMiddleware, createRouteMatcher } from "@clerk/nextjs/server";
+import { hasLocale } from "next-intl";
 import createIntlMiddleware from "next-intl/middleware";
 import { NextRequest, NextResponse } from "next/server";
 import { routing } from "./i18n/routing";
+import { localePath } from "./lib/seo";
 import { BETA_COOKIE_NAME, isValidBetaCookie } from "./lib/beta-auth";
 
 const intlMiddleware = createIntlMiddleware(routing);
 
-const isProtectedRoute = createRouteMatcher(["/admin(.*)", "/dashboard(.*)"]);
-
-const isLocaleFreeRoute = createRouteMatcher([
-  "/api(.*)",
+const isProtectedRoute = createRouteMatcher([
+  "/admin(.*)",
   "/dashboard(.*)",
-  "/sign-in(.*)",
-  "/sign-up(.*)",
+  "/(en|pl|de)/admin(.*)",
+  "/(en|pl|de)/dashboard(.*)",
 ]);
+
+const isLocaleFreeRoute = createRouteMatcher(["/api(.*)"]);
 
 /**
  * BETA PASSWORD PROTECTION
@@ -42,6 +44,16 @@ function isBetaExcluded(pathname: string) {
   );
 }
 
+/** Locale from the URL, then the visitor's saved choice, then the browser, then the site default. */
+function preferredLocale(req: NextRequest): string {
+  const candidates = [
+    req.nextUrl.pathname.split("/")[1],
+    req.cookies.get("NEXT_LOCALE")?.value,
+    ...(req.headers.get("accept-language") ?? "").split(",").map((l) => l.trim().slice(0, 2).toLowerCase()),
+  ];
+  return candidates.find((l) => hasLocale(routing.locales, l)) ?? routing.defaultLocale;
+}
+
 /** Returns a redirect to the password gate, or null when the request may proceed. */
 async function checkBetaPassword(req: NextRequest): Promise<NextResponse | null> {
   if (!BETA_PASSWORD) return null;
@@ -51,11 +63,10 @@ async function checkBetaPassword(req: NextRequest): Promise<NextResponse | null>
   if (await isValidBetaCookie(authCookie, BETA_PASSWORD)) return null;
 
   // Redirect to password gate
-  const locale = req.nextUrl.pathname.split("/")[1];
-  const safeLocale = ["pl", "de"].includes(locale) ? locale : "en";
+  const safeLocale = preferredLocale(req);
   const redirectTo = encodeURIComponent(req.nextUrl.pathname + req.nextUrl.search);
   return NextResponse.redirect(
-    new URL(`/${safeLocale}/password?redirect=${redirectTo}`, req.url)
+    new URL(`${localePath(safeLocale, "/password")}?redirect=${redirectTo}`, req.url)
   );
 }
 
@@ -65,7 +76,12 @@ export default clerkMiddleware(async (auth, req) => {
   if (betaResponse) return betaResponse;
 
   if (isProtectedRoute(req)) {
-    await auth.protect();
+    // Sign in in the language of the page that was asked for, then come back to it.
+    const first = req.nextUrl.pathname.split("/")[1];
+    const locale = hasLocale(routing.locales, first) ? first : routing.defaultLocale;
+    const signIn = new URL(localePath(locale, "/sign-in"), req.url);
+    signIn.searchParams.set("redirect_url", req.url);
+    await auth.protect({ unauthenticatedUrl: signIn.toString() });
   }
   const isStaticFile = /\.[a-zA-Z0-9]+$/.test(req.nextUrl.pathname);
   if (!isLocaleFreeRoute(req) && !isStaticFile) {

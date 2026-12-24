@@ -1,13 +1,11 @@
 "use client";
 
 import { useState } from "react";
-import { useRouter } from "next/navigation";
 import { useTranslations } from "next-intl";
 import { deleteAccount } from "@/actions/account.actions";
 
 export function DeleteAccountSection() {
   const t = useTranslations("account");
-  const router = useRouter();
   const [showConfirm, setShowConfirm] = useState(false);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -15,19 +13,19 @@ export function DeleteAccountSection() {
   async function handleDelete() {
     setLoading(true);
     setError(null);
-    const result = await deleteAccount();
+    const result = await deleteAccount().catch(() => ({ success: false }));
     if (result.success) {
-      router.push("/");
-      router.refresh();
+      // Full reload, so the signed-in state is gone everywhere.
+      window.location.assign("/");
     } else {
-      setError(result.error ?? "Unknown error");
+      setError(t("deleteError"));
       setLoading(false);
     }
   }
 
   return (
     <div className="mt-12 pt-8 border-t border-error/20">
-      <h3 className="text-lg font-semibold text-error mb-2">{t("dangerZone")}</h3>
+      <h2 className="text-lg font-semibold text-error mb-2">{t("dangerZone")}</h2>
       <p className="text-sm text-on-surface-variant/70 mb-4">
         {t("deleteAccountDesc")}
       </p>

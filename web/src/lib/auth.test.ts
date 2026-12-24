@@ -18,7 +18,7 @@ vi.mock("@/lib/db", () => ({
 
 import { auth, currentUser } from "@clerk/nextjs/server";
 import { db } from "@/lib/db";
-import { requireAuth, requireAdmin, requireRoasterOwner } from "@/lib/auth";
+import { ensureUserProfile, requireAuth, requireAdmin, requireRoasterOwner } from "@/lib/auth";
 
 const mockAuth = vi.mocked(auth);
 const mockCurrentUser = vi.mocked(currentUser);
@@ -115,7 +115,7 @@ describe("requireAdmin", () => {
     });
   });
 
-  it("uses empty string email when user has no email addresses", async () => {
+  it("uses a unique placeholder when user has no email addresses", async () => {
     mockAuth.mockResolvedValue({ userId: "admin-789" } as never);
     mockCurrentUser.mockResolvedValue({
       publicMetadata: { role: "ADMIN" },
@@ -124,7 +124,46 @@ describe("requireAdmin", () => {
     await requireAdmin();
     expect(mockUpsert).toHaveBeenCalledWith(
       expect.objectContaining({
-        update: expect.objectContaining({ email: "" }),
+        update: expect.objectContaining({ email: "admin-789@users.beanmap.invalid" }),
+      }),
+    );
+  });
+});
+
+// ── ensureUserProfile ──────────────────────────────────────────────────────
+
+describe("ensureUserProfile", () => {
+  beforeEach(() => {
+    vi.clearAllMocks();
+    mockUpsert.mockResolvedValue({} as never);
+    mockCurrentUser.mockResolvedValue({
+      emailAddresses: [{ emailAddress: "user@example.com" }],
+    } as never);
+  });
+
+  it("creates the profile for a first-time user without setting a role", async () => {
+    mockFindUnique.mockResolvedValue(null);
+    await ensureUserProfile("user-1");
+    expect(mockUpsert).toHaveBeenCalledWith({
+      where: { id: "user-1" },
+      update: { email: "user@example.com" },
+      create: { id: "user-1", email: "user@example.com" },
+    });
+  });
+
+  it("does nothing when the profile is already complete", async () => {
+    mockFindUnique.mockResolvedValue({ email: "user@example.com", role: "CAFE" });
+    await ensureUserProfile("user-1");
+    expect(mockUpsert).not.toHaveBeenCalled();
+  });
+
+  it("falls back to a placeholder when the email belongs to another profile", async () => {
+    mockFindUnique.mockResolvedValue(null);
+    mockUpsert.mockRejectedValueOnce(Object.assign(new Error("unique"), { code: "P2002" }));
+    await ensureUserProfile("user-1");
+    expect(mockUpsert).toHaveBeenLastCalledWith(
+      expect.objectContaining({
+        create: { id: "user-1", email: "user-1@users.beanmap.invalid" },
       }),
     );
   });

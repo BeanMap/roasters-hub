@@ -2,6 +2,7 @@
 
 import { auth } from "@clerk/nextjs/server";
 import { db } from "@/lib/db";
+import { ensureUserProfile } from "@/lib/auth";
 import { type ActionResult } from "@/types/actions";
 
 export async function toggleMarketingConsent(
@@ -11,10 +12,10 @@ export async function toggleMarketingConsent(
     const { userId } = await auth();
     if (!userId) return { success: false, error: "Unauthorized" };
 
-    await db.userProfile.upsert({
+    await ensureUserProfile(userId);
+    await db.userProfile.update({
       where: { id: userId },
-      update: { marketingConsent: value },
-      create: { id: userId, email: "", marketingConsent: value },
+      data: { marketingConsent: value },
     });
 
     return { success: true, data: undefined };

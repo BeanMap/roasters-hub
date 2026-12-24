@@ -1,7 +1,7 @@
 "use server";
 
 import { auth, clerkClient } from "@clerk/nextjs/server";
-import { revalidatePath } from "next/cache";
+import { revalidateLocalized } from "@/lib/revalidate-localized";
 import { db } from "@/lib/db";
 
 export async function deleteAccount(): Promise<{ success: boolean; error?: string }> {
@@ -11,45 +11,35 @@ export async function deleteAccount(): Promise<{ success: boolean; error?: strin
       return { success: false, error: "Unauthorized" };
     }
 
-    // 2. Delete user's saved roasters
-    await db.savedRoaster.deleteMany({
-      where: { userId },
-    });
-
-    // 3. Delete user's saved cafes
-    await db.savedCafe.deleteMany({
-      where: { userId },
-    });
-
-    // 4. Unlink roasters owned by this user (set ownerId to null)
-    await db.roaster.updateMany({
-      where: { ownerId: userId },
-      data: { ownerId: null },
-    });
-
-    // 5. Unlink cafes owned by this user (set ownerId to null)
-    await db.cafe.updateMany({
-      where: { ownerId: userId },
-      data: { ownerId: null },
-    });
-
-    // 6. Delete UserProfile from Prisma
-    await db.userProfile.deleteMany({
+    const profile = await db.userProfile.findUnique({
       where: { id: userId },
+      select: { email: true },
     });
 
-    // 7. Delete user from Clerk
-    try {
-      const client = await clerkClient();
-      await client.users.deleteUser(userId);
-    } catch {
-      // If Clerk deletion fails, we still return success since local data is cleaned
-      // The user can be manually deleted from Clerk dashboard if needed
-    }
+    // All or nothing: a failure half-way must not leave a partly deleted account.
+    await db.$transaction([
+      db.savedRoaster.deleteMany({ where: { userId } }),
+      db.savedCafe.deleteMany({ where: { userId } }),
+      // Listings stay public, without an owner.
+      db.roaster.updateMany({ where: { ownerId: userId }, data: { ownerId: null } }),
+      db.cafe.updateMany({ where: { ownerId: userId }, data: { ownerId: null } }),
+      // The UI promises reviews and photos are removed; photos would also block
+      // deleting the profile (required foreign key).
+      db.review.deleteMany({ where: { userId } }),
+      db.image.deleteMany({ where: { uploadedById: userId, isDefault: false } }),
+      ...(profile?.email
+        ? [db.newsletterSubscriber.deleteMany({ where: { email: profile.email } })]
+        : []),
+      db.userProfile.deleteMany({ where: { id: userId } }),
+    ]);
 
-    revalidatePath("/");
-    revalidatePath("/roasters");
-    revalidatePath("/cafes");
+    // Throws on failure, so the user is told to contact support instead of "deleted".
+    const client = await clerkClient();
+    await client.users.deleteUser(userId);
+
+    revalidateLocalized("/");
+    revalidateLocalized("/roasters");
+    revalidateLocalized("/cafes");
 
     return { success: true };
   } catch (err) {

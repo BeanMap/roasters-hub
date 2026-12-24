@@ -1,6 +1,9 @@
+import { useTranslations } from "next-intl";
+
 export function StarRating({ rating }: { rating: number }) {
+  const t = useTranslations("profiles");
   return (
-    <div className="flex gap-0.5" aria-label={`${rating} out of 5 stars`}>
+    <div className="flex gap-0.5" role="img" aria-label={t("ratingSummary", { rating: String(rating) })}>
       {[1, 2, 3, 4, 5].map((star) => (
         <span
           key={star}
