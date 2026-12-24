@@ -1,5 +1,6 @@
 import { Suspense } from "react";
 import { getTranslations } from "next-intl/server";
+import { DEMO_MODE } from "@/lib/demo";
 import { SortSelect } from "@/components/shared/SortSelect";
 import { ActiveFilters, type ActiveFilter } from "@/components/shared/ActiveFilters";
 
@@ -21,7 +22,7 @@ export async function CatalogToolbar({
     { label: t("sortRecommended"), value: "recommended" },
     { label: t("sortNameAZ"), value: "nameAZ" },
     { label: t("sortNewest"), value: "newest" },
-    { label: t("sortMostReviewed"), value: "mostReviewed" },
+    ...(DEMO_MODE ? [] : [{ label: t("sortMostReviewed"), value: "mostReviewed" }]),
   ];
 
   return (

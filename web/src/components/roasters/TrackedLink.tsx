@@ -2,6 +2,7 @@
 
 import type { EventType } from "@prisma/client";
 import { trackEvent } from "@/actions/event.actions";
+import { DEMO_MODE } from "@/lib/demo";
 
 interface TrackedLinkProps {
   href: string;
@@ -24,7 +25,7 @@ export function TrackedLink({
       target="_blank"
       rel="noopener noreferrer"
       className={className}
-      onClick={() => trackEvent(roasterId, eventType)}
+      onClick={DEMO_MODE ? undefined : () => trackEvent(roasterId, eventType)}
     >
       {children}
     </a>

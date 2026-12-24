@@ -1,5 +1,6 @@
 "use server";
 
+import { DEMO_MODE, demoBlocked } from "@/lib/demo";
 import { revalidateLocalized } from "@/lib/revalidate-localized";
 import { auth } from "@clerk/nextjs/server";
 import { db } from "@/lib/db";
@@ -17,6 +18,7 @@ import { sendNewRegistrationNotification } from "@/lib/email";
 export async function createRoasterRegistration(
   formData: FormData,
 ): Promise<ActionResult<{ slug: string }>> {
+  if (DEMO_MODE) return demoBlocked();
   try {
     const isOwner = formData.get("isOwner") === "true";
 

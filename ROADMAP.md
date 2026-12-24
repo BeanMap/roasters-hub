@@ -11,6 +11,17 @@ Kanon stanu zadań: ten plik. Aktualizuj po każdej sesji (agent lub developer).
 
 ## NOW
 
+### Bezpieczna wersja demo — 2026-12-24 — (@MN)
+
+- [x] [HIGH] **Tryb demo** — `web/src/lib/demo.ts`: wyłączone konta, formularze, statystyki; `noindex` (@MN)
+- [x] [HIGH] **Ukryte zmyślone recenzje** — `PUBLIC_REVIEWS` w `web/src/lib/demo.ts` (@MN)
+- [x] [HIGH] **Strony prawne bez nieprawdziwych danych** — `web/src/lib/legal-content.ts` (@MN)
+- [x] [HIGH] **Oznaczenia wpisów i zdjęć** — `web/src/components/shared/EntryNotice.tsx`, `PhotoLabel.tsx` (@MN)
+- [ ] [HIGH] **Dane operatora i działający e-mail** w zmiennych Vercel, przed zdjęciem hasła (@MN)
+- [ ] [HIGH] **Zgoda na dane i opisy** z European Coffee Trip albo ich usunięcie (@MN)
+- [ ] [P1] **Usunąć zmyślone recenzje z bazy produkcyjnej** przed wyłączeniem trybu demo (@MN)
+- [ ] [P1] **Zamknąć nowe konta także w panelu Clerk** (Restricted mode) (@MN)
+
 ### Przegląd całego portalu — 2026-12-24 — (@MN)
 
 > **Raport:** `.tmp/audit-2026-12-24.md` · **Branch:** `feat/mn-portal-overhaul`
@@ -22,7 +33,7 @@ Kanon stanu zadań: ten plik. Aktualizuj po każdej sesji (agent lub developer).
 - [x] [HIGH] **Profile** — godziny otwarcia i lokalizacja (`OpeningHours.tsx`, `PlaceLocation.tsx`), 404 dla niezweryfikowanych (@MN)
 - [x] [HIGH] **Wypisanie z newslettera** — `api/newsletter/unsubscribe` (@MN)
 - [x] [HIGH] **Logowanie w języku strony** — `[locale]/sign-in`, `[locale]/sign-up` (@MN)
-- [ ] [P1] **Sprawdzić panel po zalogowaniu na preview i zmergować `feat/mn-portal-overhaul`** (@MN)
+- [ ] [P1] **Sprawdzić panel po zalogowaniu** (zmergowane w PR #114) (@MN)
 - [ ] [P2] **Kafelki mapy** — płatny dostawca przed większym ruchem (`NEXT_PUBLIC_MAP_TILE_URL`) (@MN)
 - [ ] [P2] **Newsletter digest** — brak harmonogramu wysyłki (cron) (@MN)
 
@@ -328,6 +339,7 @@ Kanon stanu zadań: ten plik. Aktualizuj po każdej sesji (agent lub developer).
 
 ## DONE
 
+- [x] [HIGH] **Bezpieczna wersja demo** — tryb demo, ukryte zmyślone recenzje (`PUBLIC_REVIEWS`), strony prawne, oznaczenia wpisów i zdjęć (@MN) ✅
 - [x] [P2] **Wersja PL/EN/DE (modułowo)** — modułowa implementacja i18n (`next-intl`): architektura, routing per locale, tłumaczenia PL/EN/DE dla wszystkich stron użytkownika i admina; locale switcher redesign (PR #59-61) (@AGENT) ✅
 - [x] [P1] **UploadThing: defaultImage + userImage** — nowe endpointy, admin-default pool, user upload z PENDING statusem (@AGENT) ✅
 - [x] [P2] **ImageSortableList** — przeciąganie zdjęć do zmiany kolejności (admin + właściciel) (@AGENT) ✅

@@ -1,5 +1,6 @@
 import { cityUrlSlug } from "@/lib/catalog";
 import type { MetadataRoute } from "next";
+import { DEMO_MODE } from "@/lib/demo";
 import { db } from "@/lib/db";
 import { buildCanonical } from "@/lib/seo";
 import { routing } from "@/i18n/routing";
@@ -10,6 +11,9 @@ const localeUrl = (path: string, locale: string) => buildCanonical(locale, path)
 export const revalidate = 3600;
 
 export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
+  // The demo is not meant for search engines, and this file is outside the password gate.
+  if (DEMO_MODE) return [];
+
   const [roasters, cafes, roasterCountries, cafeCountries] = await Promise.all([
     db.roaster.findMany({
       where: { status: "VERIFIED" },

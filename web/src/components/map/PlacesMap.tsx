@@ -5,6 +5,7 @@ import { MapContainer, Marker, Popup, TileLayer, useMap, useMapEvents } from "re
 import L from "leaflet";
 import Image from "next/image";
 import { useTranslations } from "next-intl";
+import { PhotoLabel } from "@/components/shared/PhotoLabel";
 import { Link } from "@/i18n/navigation";
 import { CERTIFICATION_LABELS, type Certification } from "@/types/certifications";
 import { CLUSTER_MAX_ZOOM, clusterPoints } from "@/lib/map-clusters";
@@ -66,7 +67,10 @@ function PlacePopup({ place }: { place: MapPlace }) {
   return (
     <div className="w-[230px]">
       {place.image && (
-        <Image src={place.image} alt="" width={260} height={112} className="mb-2.5 h-28 w-full rounded-lg object-cover" sizes="260px" />
+        <div className="relative mb-2.5">
+          <Image src={place.image} alt="" width={260} height={112} className="h-28 w-full rounded-lg object-cover" sizes="260px" />
+          <PhotoLabel url={place.image} className="absolute bottom-2 right-2" />
+        </div>
       )}
       <p className="!m-0 text-base font-semibold leading-tight">{place.name}</p>
       <p className="!mt-1 !mb-2 text-on-surface-variant">

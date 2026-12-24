@@ -2,6 +2,7 @@
 
 import type { EventType } from "@prisma/client";
 import { trackCafeEvent } from "@/actions/cafe-event.actions";
+import { DEMO_MODE } from "@/lib/demo";
 
 interface CafeTrackedLinkProps {
   href: string;
@@ -24,7 +25,7 @@ export function CafeTrackedLink({
       target="_blank"
       rel="noopener noreferrer"
       className={className}
-      onClick={() => trackCafeEvent(cafeId, eventType)}
+      onClick={DEMO_MODE ? undefined : () => trackCafeEvent(cafeId, eventType)}
     >
       {children}
     </a>

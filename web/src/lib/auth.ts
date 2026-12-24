@@ -1,5 +1,6 @@
 import { auth, currentUser } from "@clerk/nextjs/server";
 import { redirect } from "next/navigation";
+import { DEMO_ERROR, DEMO_MODE } from "@/lib/demo";
 
 /**
  * Make sure the signed-in Clerk user has a UserProfile row.
@@ -103,9 +104,20 @@ export async function requireAuth(): Promise<string> {
   return userId;
 }
 
+/** Demo: only admins may save anything. Deleting one's own data does not go through this. */
+export async function requireWritable(): Promise<void> {
+  if (!DEMO_MODE) return;
+  try {
+    await requireAdmin();
+  } catch {
+    throw new Error(DEMO_ERROR);
+  }
+}
+
 /** requireAuth() + a guaranteed UserProfile row. Use before writing user-owned data. */
 export async function requireUser(): Promise<string> {
   const userId = await requireAuth();
+  await requireWritable();
   await ensureUserProfile(userId);
   return userId;
 }
@@ -115,6 +127,7 @@ export async function requireUser(): Promise<string> {
  * Returns the Clerk userId.
  */
 export async function requireRoasterOwner(roasterId: string): Promise<string> {
+  await requireWritable();
   const { userId } = await auth();
   if (!userId) {
     throw new Error("Unauthorized: not signed in");
@@ -140,6 +153,7 @@ export async function requireRoasterOwner(roasterId: string): Promise<string> {
  * Returns the Clerk userId.
  */
 export async function requireCafeOwner(cafeId: string): Promise<string> {
+  await requireWritable();
   const { userId } = await auth();
   if (!userId) {
     throw new Error("Unauthorized: not signed in");

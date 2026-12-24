@@ -1,5 +1,6 @@
 "use server";
 
+import { DEMO_MODE, demoBlocked } from "@/lib/demo";
 import { revalidateLocalized } from "@/lib/revalidate-localized";
 import { auth, currentUser } from "@clerk/nextjs/server";
 import { db } from "@/lib/db";
@@ -12,6 +13,7 @@ import {
 } from "@/types/actions";
 
 export async function submitReview(formData: FormData): Promise<ActionResult> {
+  if (DEMO_MODE) return demoBlocked();
   try {
     // The form is shown to signed-in users only; enforce it here too.
     const { userId } = await auth();
@@ -66,6 +68,7 @@ export async function submitReview(formData: FormData): Promise<ActionResult> {
 export async function submitCafeReview(
   formData: FormData,
 ): Promise<ActionResult> {
+  if (DEMO_MODE) return demoBlocked();
   try {
     // The form is shown to signed-in users only; enforce it here too.
     const { userId } = await auth();
@@ -121,6 +124,7 @@ export async function updateReview(
   reviewId: string,
   data: { rating?: number; comment?: string },
 ): Promise<ActionResult> {
+  if (DEMO_MODE) return demoBlocked();
   try {
     const { userId } = await auth();
     if (!userId) return { success: false, error: "Unauthorized" };

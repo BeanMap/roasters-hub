@@ -1,9 +1,10 @@
 import { clerkMiddleware, createRouteMatcher } from "@clerk/nextjs/server";
 import { hasLocale } from "next-intl";
 import createIntlMiddleware from "next-intl/middleware";
-import { NextRequest, NextResponse } from "next/server";
+import { type NextFetchEvent, NextRequest, NextResponse } from "next/server";
 import { routing } from "./i18n/routing";
 import { localePath } from "./lib/seo";
+import { DEMO_MODE, needsAuth } from "./lib/demo";
 import { BETA_COOKIE_NAME, isValidBetaCookie } from "./lib/beta-auth";
 
 const intlMiddleware = createIntlMiddleware(routing);
@@ -70,7 +71,15 @@ async function checkBetaPassword(req: NextRequest): Promise<NextResponse | null>
   );
 }
 
-export default clerkMiddleware(async (auth, req) => {
+function handlePage(req: NextRequest) {
+  const isStaticFile = /\.[a-zA-Z0-9]+$/.test(req.nextUrl.pathname);
+  if (!isLocaleFreeRoute(req) && !isStaticFile) {
+    return intlMiddleware(req);
+  }
+  return NextResponse.next();
+}
+
+const withClerk = clerkMiddleware(async (auth, req) => {
   // Beta gate first
   const betaResponse = await checkBetaPassword(req);
   if (betaResponse) return betaResponse;
@@ -83,12 +92,16 @@ export default clerkMiddleware(async (auth, req) => {
     signIn.searchParams.set("redirect_url", req.url);
     await auth.protect({ unauthenticatedUrl: signIn.toString() });
   }
-  const isStaticFile = /\.[a-zA-Z0-9]+$/.test(req.nextUrl.pathname);
-  if (!isLocaleFreeRoute(req) && !isStaticFile) {
-    return intlMiddleware(req);
-  }
-  return NextResponse.next();
+  return handlePage(req);
 });
+
+export default async function proxy(req: NextRequest, event: NextFetchEvent) {
+  // Demo: public pages never touch Clerk (its dev handshake sets cookies on every visitor).
+  if (DEMO_MODE && !needsAuth(req.nextUrl.pathname)) {
+    return (await checkBetaPassword(req)) ?? handlePage(req);
+  }
+  return withClerk(req, event);
+}
 
 export const config = {
   matcher: [

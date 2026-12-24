@@ -1,5 +1,7 @@
 import type { Metadata } from "next";
-import { getTranslations } from "next-intl/server";
+import { getTranslations, setRequestLocale } from "next-intl/server";
+import { DemoClosed } from "@/components/shared/DemoClosed";
+import { DEMO_MODE } from "@/lib/demo";
 import { buildAlternates, buildOpenGraph, seoKeywords } from "@/lib/seo";
 
 export async function generateMetadata({
@@ -20,6 +22,16 @@ export async function generateMetadata({
   };
 }
 
-export default function RegisterLayout({ children }: { children: React.ReactNode }) {
+export default async function RegisterLayout({
+  children,
+  params,
+}: {
+  children: React.ReactNode;
+  params: Promise<{ locale: string }>;
+}) {
+  const { locale } = await params;
+  setRequestLocale(locale);
+  // Covers /register and /register/cafe.
+  if (DEMO_MODE) return <DemoClosed locale={locale} />;
   return <>{children}</>;
 }

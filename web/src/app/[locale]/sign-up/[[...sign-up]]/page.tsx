@@ -1,6 +1,8 @@
 import type { Metadata } from "next";
 import { SignUp } from "@clerk/nextjs";
 import { getTranslations, setRequestLocale } from "next-intl/server";
+import { DEMO_MODE } from "@/lib/demo";
+import { DemoClosed } from "@/components/shared/DemoClosed";
 import { Header } from "@/components/shared/Header";
 import { Footer } from "@/components/shared/Footer";
 import { localePath } from "@/lib/seo";
@@ -17,6 +19,8 @@ export default async function SignUpPage({ params }: Props) {
   const { locale } = await params;
   setRequestLocale(locale);
   const t = await getTranslations({ locale, namespace: "auth" });
+
+  if (DEMO_MODE) return <DemoClosed locale={locale} />;
 
   return (
     <>

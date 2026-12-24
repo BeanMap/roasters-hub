@@ -1,4 +1,5 @@
 import type { Metadata, Viewport } from "next";
+import { DEMO_MODE } from "@/lib/demo";
 import { defaultOgImage } from "@/lib/seo";
 import "./globals.css";
 
@@ -12,7 +13,7 @@ export const metadata: Metadata = {
     template: "%s | Bean Map",
   },
   description:
-    "The global directory connecting cafés and coffee lovers with verified specialty roasters.",
+    "The global directory connecting cafés and coffee lovers with specialty roasters.",
   metadataBase: new URL(process.env.NEXT_PUBLIC_APP_URL || "https://beanmap.pl"),
   manifest: "/manifest.json",
   appleWebApp: {
@@ -20,7 +21,7 @@ export const metadata: Metadata = {
     statusBarStyle: "default",
     title: "Bean Map",
   },
-  robots: {
+  robots: DEMO_MODE ? { index: false, follow: false } : {
     index: true,
     follow: true,
     "max-snippet": -1,
@@ -41,7 +42,7 @@ export const metadata: Metadata = {
     siteName: "Bean Map",
     title: "Bean Map — Discover Specialty Coffee Roasters",
     description:
-      "The global directory connecting cafés and coffee lovers with verified specialty roasters.",
+      "The global directory connecting cafés and coffee lovers with specialty roasters.",
     images: [defaultOgImage()],
   },
   twitter: {
@@ -49,7 +50,7 @@ export const metadata: Metadata = {
     site: "@beanmap",
     title: "Bean Map — Discover Specialty Coffee Roasters",
     description:
-      "The global directory connecting cafés and coffee lovers with verified specialty roasters.",
+      "The global directory connecting cafés and coffee lovers with specialty roasters.",
     images: [defaultOgImage()],
   },
 };

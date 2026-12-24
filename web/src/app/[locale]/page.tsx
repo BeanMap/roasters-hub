@@ -8,6 +8,7 @@ import { HeroVideo } from "@/components/shared/HeroVideo";
 import { OrganizationJsonLd } from "@/components/shared/JsonLd";
 import { getBaseUrl, buildAlternates, buildOpenGraph, seoKeywords } from "@/lib/seo";
 import { db } from "@/lib/db";
+import { DEMO_MODE } from "@/lib/demo";
 import type { Metadata } from "next";
 import { CARD_IMAGE } from "@/lib/card-image";
 
@@ -129,12 +130,12 @@ export default async function HomePage({
                 {t("findCafe")}
                 {arrow}
               </Link>
-              <Link
+              {!DEMO_MODE && <Link
                 href="/register"
                 className="ml-1 text-sm font-medium text-[#f5efe6]/60 underline decoration-[#f5efe6]/25 underline-offset-4 hover:text-[#f5efe6] hover:decoration-[#f2a77d] transition-colors"
               >
                 {t("listRoastery")}
-              </Link>
+              </Link>}
             </div>
 
             {/* Stats — printed like the spec block on a coffee bag */}
@@ -171,7 +172,7 @@ export default async function HomePage({
         </section>
 
         {/* ── Who it's for ────────────────────────────────────── */}
-        <section className="border-y border-outline-variant/70 bg-surface-container-low">
+        {!DEMO_MODE && <section className="border-y border-outline-variant/70 bg-surface-container-low">
           <div className="max-w-7xl mx-auto px-6 py-20 md:py-24">
             <p className="label-mono text-primary">02</p>
             <h2 className="mt-3 max-w-[18ch] text-[clamp(2rem,4.5vw,3.5rem)] text-on-surface">{t("communityTitle")}</h2>
@@ -190,13 +191,13 @@ export default async function HomePage({
               ))}
             </div>
           </div>
-        </section>
+        </section>}
 
         {/* ── Map teaser ──────────────────────────────────────── */}
         <section className="max-w-7xl mx-auto px-6 py-20 md:py-28">
           <div className="grid grid-cols-1 lg:grid-cols-[1fr_1.15fr] gap-12 lg:gap-16 items-center">
             <div>
-              <p className="label-mono text-primary">03 — {t("exploreMap")}</p>
+              <p className="label-mono text-primary">{DEMO_MODE ? "02" : "03"} — {t("exploreMap")}</p>
               <h2 className="mt-3 text-[clamp(2rem,4.5vw,3.5rem)] text-on-surface">{t("mapTitle")}</h2>
               <p className="mt-5 max-w-[46ch] text-lg text-on-surface-variant leading-relaxed">{t("mapDesc")}</p>
               <Link
@@ -244,7 +245,7 @@ export default async function HomePage({
         </section>
 
         {/* ── Newsletter ──────────────────────────────────────── */}
-        <section className="max-w-7xl mx-auto px-6 pb-24">
+        {!DEMO_MODE && <section className="max-w-7xl mx-auto px-6 pb-24">
           <div className="relative rounded-2xl border border-outline-variant bg-surface-container-lowest px-6 py-14 md:px-16 md:py-16 text-center overflow-hidden">
             <div className="absolute inset-x-0 top-0 h-1 bg-[repeating-linear-gradient(90deg,var(--color-primary)_0_18px,transparent_18px_26px)] opacity-70" aria-hidden />
             <p className="label-mono text-primary">04</p>
@@ -254,7 +255,7 @@ export default async function HomePage({
               <NewsletterForm />
             </div>
           </div>
-        </section>
+        </section>}
       </main>
       <Footer />
     </>

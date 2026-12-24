@@ -7,6 +7,8 @@
 ---
 
 ## Last Updated
+2026-12-24 | @MN — Tryb demo (`feat/mn-demo-mode`, v0.4.0), domyślnie włączony (`web/src/lib/demo.ts`): bez nowych kont, formularzy, recenzji, newslettera i statystyk; Clerk tylko na stronach logowania/panelu/admina; `noindex`; nowe strony prawne (PL/EN/DE). Wyłączenie: `NEXT_PUBLIC_DEMO_MODE=off` + redeploy. Dane operatora: `OPERATOR_NAME`, `OPERATOR_ADDRESS`, `CONTACT_EMAIL` (jeszcze nieustawione).
+
 2026-12-24 | @MN — Przegląd całego portalu (`feat/mn-portal-overhaul`, v0.3.0): panel użytkownika, mapa, profile, formularze, tłumaczenia, SEO, odświeżanie cache. Szczegóły w ROADMAP.
 
 2026-11-07 | @MN — Infrastruktura bazy: preview na kopii produkcji (gałęzie Neon `preview/<branch>` z integracji Vercel ↔ Neon), adres produkcji czytany przez workflowy z Vercela, kontrola zgodności GitHub ↔ Vercel ↔ Neon (`.github/scripts/db-alignment.sh`), nocny zaszyfrowany backup + cotygodniowy test odtworzenia (`.github/workflows/db-backup.yml`), okładki palarni jako migracja SQL.
@@ -80,7 +82,7 @@ web/src/lib/supabase.ts       — NOT NEEDED (replaced by Clerk)
 
 **@AGENT:** (brak — wszystkie zadania zrealizowane)
 
-**@MN:** [IN PROGRESS] Przegląd portalu — `feat/mn-portal-overhaul`, gotowe do review
+**@MN:** [IN PROGRESS] Bezpieczna wersja demo — `feat/mn-demo-mode`, gotowe do review
 **@MN:** [IN PROGRESS] Taksonomia danych + Zasilenie bazy kawiarni w PL
 **@MN:** [P1] Clerk Production environment — utworzenie Production instance w Clerk, podmiana kluczy w Vercel
 **@MN:** [P1] Environment segregation audit — Uploadthing, Resend, Plausible klucze Dev vs Prod
@@ -128,7 +130,8 @@ web/src/lib/supabase.ts       — NOT NEEDED (replaced by Clerk)
 
 ## Next Unblocked Task
 
-**TERAZ (MN):** Sprawdzić panel po zalogowaniu na preview i zmergować `feat/mn-portal-overhaul`.
+**TERAZ (MN):** Dane operatora i działający e-mail w zmiennych Vercel, przed zdjęciem hasła.
+**TERAZ (MN):** Sprawdzić panel po zalogowaniu (przegląd portalu jest już na `main`, PR #114).
 **TERAZ (@AGENT):** (brak — wszystkie zadania zrealizowane. Czekam na nowe taski od @MN.)
 **TERAZ (MN):** [P1] Clerk Production — `sk_live_`/`pk_live_` klucze.
 **TERAZ (MN):** [P1] Environment segregation — osobne tokeny Uploadthing/Resend dla dev.

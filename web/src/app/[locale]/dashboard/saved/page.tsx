@@ -6,6 +6,7 @@ import { Link } from "@/i18n/navigation";
 import { CARD_IMAGE } from "@/lib/card-image";
 import { requireDashboardUser, type DashboardPageProps } from "@/lib/dashboard";
 import { db } from "@/lib/db";
+import { PUBLIC_REVIEWS } from "@/lib/demo";
 
 export const dynamic = "force-dynamic";
 
@@ -24,13 +25,13 @@ export default async function SavedPlacesPage({ params }: DashboardPageProps) {
     }),
     db.savedCafe.findMany({
       where: { userId, cafe: { status: "VERIFIED" } },
-      include: { cafe: { include: { _count: { select: { roasters: true, reviews: { where: { status: "APPROVED" } } } } } } },
+      include: { cafe: { include: { _count: { select: { roasters: true, reviews: { where: PUBLIC_REVIEWS } } } } } },
       orderBy: { createdAt: "desc" },
     }),
   ]);
   const ratings = await db.review.groupBy({
     by: ["cafeId"],
-    where: { cafeId: { in: cafes.map((c) => c.cafeId) }, status: "APPROVED" },
+    where: { cafeId: { in: cafes.map((c) => c.cafeId) }, ...PUBLIC_REVIEWS },
     _avg: { rating: true },
   });
 

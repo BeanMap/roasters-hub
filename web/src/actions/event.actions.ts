@@ -1,5 +1,6 @@
 "use server";
 
+import { DEMO_MODE, demoBlocked } from "@/lib/demo";
 import { headers } from "next/headers";
 import { db } from "@/lib/db";
 import type { ActionResult } from "@/types/actions";
@@ -22,6 +23,7 @@ export async function trackEvent(
   roasterId: string,
   type: EventType,
 ): Promise<ActionResult> {
+  if (DEMO_MODE) return demoBlocked();
   try {
     if (!roasterId || !VALID_EVENTS.includes(type)) {
       return { success: false, error: "Invalid event parameters" };

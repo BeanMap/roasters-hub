@@ -1,5 +1,6 @@
 "use server";
 
+import { DEMO_MODE, demoBlocked } from "@/lib/demo";
 import { revalidateLocalized } from "@/lib/revalidate-localized";
 import { auth } from "@clerk/nextjs/server";
 import { Prisma } from "@prisma/client";
@@ -15,6 +16,7 @@ import { CreateCafeSchema, UpdateCafeSchema, type ActionResult } from "@/types/a
 export async function createCafe(
   formData: FormData,
 ): Promise<ActionResult<{ slug: string }>> {
+  if (DEMO_MODE) return demoBlocked();
   try {
     const isOwner = formData.get("isOwner") === "true";
 

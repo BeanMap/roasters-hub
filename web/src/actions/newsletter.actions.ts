@@ -1,5 +1,6 @@
 "use server";
 
+import { DEMO_MODE, demoBlocked } from "@/lib/demo";
 import { z } from "zod";
 import { db } from "@/lib/db";
 import type { ActionResult } from "@/types/actions";
@@ -12,6 +13,7 @@ const SubscribeSchema = z.object({
 export async function subscribeNewsletter(
   formData: FormData,
 ): Promise<ActionResult> {
+  if (DEMO_MODE) return demoBlocked();
   try {
     const raw = {
       email: formData.get("email"),

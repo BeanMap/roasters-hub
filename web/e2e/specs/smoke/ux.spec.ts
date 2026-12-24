@@ -20,7 +20,7 @@ test.describe("Smoke: UX", () => {
 
   test("Polish catalog has no untranslated filter labels", async ({ page }) => {
     await page.goto("/roasters");
-    await expect(page.getByText(/zweryfikowan/i).first()).toBeVisible();
+    await expect(page.getByText(/\d+ palar/i).first()).toBeVisible();
     await expect(page.getByText("Search name")).toHaveCount(0);
     await expect(page.getByText(/Showing \d+ of/)).toHaveCount(0);
   });

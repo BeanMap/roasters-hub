@@ -22,6 +22,10 @@ import { SaveCafeButton } from "@/components/cafes/SaveCafeButton";
 import { LocalBusinessJsonLd, BreadcrumbJsonLd, ReviewJsonLd } from "@/components/shared/JsonLd";
 import { buildAlternates, buildCanonical, buildOgImage, buildOpenGraph, localePath, seoKeywords } from "@/lib/seo";
 import { db } from "@/lib/db";
+import { DEMO_MODE, PUBLIC_REVIEWS } from "@/lib/demo";
+import { publicPhoto } from "@/lib/photos";
+import { EntryNotice } from "@/components/shared/EntryNotice";
+import { PhotoLabel } from "@/components/shared/PhotoLabel";
 
 export const revalidate = 3600;
 export const dynamicParams = true;
@@ -39,8 +43,9 @@ export async function generateMetadata({ params }: { params: Promise<{ slug: str
   const title = t("cafeMetaTitle", { name: cafe.name, city: cafe.city, country });
   const description = cafe.description || t("cafeMetaDescription", { name: cafe.name, city: cafe.city, country });
 
-  const ogImages = cafe.coverImageUrl
-    ? [buildOgImage(cafe.coverImageUrl, cafe.name)]
+  const ogImageUrl = publicPhoto(cafe.coverImageUrl);
+  const ogImages = ogImageUrl
+    ? [buildOgImage(ogImageUrl, cafe.name)]
     : undefined;
 
   return {
@@ -79,6 +84,7 @@ export default async function CafeProfilePage({
   const { slug, locale } = await params;
   setRequestLocale(locale);
   const t = await getTranslations({ locale, namespace: "profiles" });
+  const tDemo = await getTranslations({ locale, namespace: "demo" });
   const tFilters = await getTranslations({ locale, namespace: "filters" });
 
   const cafe = await db.cafe.findUnique({
@@ -103,6 +109,7 @@ export default async function CafeProfilePage({
           services: true,
           sourceUrl: true,
           status: true,
+          ownerId: true,
           featured: true,
           createdAt: true,
           updatedAt: true,
@@ -133,11 +140,12 @@ export default async function CafeProfilePage({
   } catch {
     // gallery not available — graceful fallback
   }
+  galleryImages = galleryImages.filter((image) => publicPhoto(image.url));
 
   let approvedReviews: { id: string; authorName: string; rating: number; comment: string | null; createdAt: Date }[] = [];
   try {
     const rows = await db.review.findMany({
-      where: { cafeId: cafe.id, status: "APPROVED" },
+      where: { cafeId: cafe.id, ...PUBLIC_REVIEWS },
       orderBy: { createdAt: "desc" },
       take: 20,
       select: { id: true, authorName: true, rating: true, comment: true, createdAt: true },
@@ -160,11 +168,12 @@ export default async function CafeProfilePage({
     createdAt: r.createdAt.toISOString(),
   }));
 
-  const isVerified = cafe.status === "VERIFIED";
+  // "Verified" means the owner confirmed the entry, not just that it is published.
+  const isVerified = !DEMO_MODE && cafe.ownerId !== null;
   const country = countryLabel(cafe.countryCode, locale, cafe.country);
   const instagram = cafe.instagram?.replace(/^@/, "");
   const hours = parseOpeningHours(cafe.openingHours);
-  const imageUrl = cafe.coverImageUrl ?? galleryImages.find((i) => i.isPrimary)?.url ?? galleryImages[0]?.url;
+  const imageUrl = publicPhoto(cafe.coverImageUrl) ?? galleryImages.find((i) => i.isPrimary)?.url ?? galleryImages[0]?.url;
   const amenities = normalizeAmenities(cafe.services).map((value) => ({
     value,
     label: amenityKey(value) ? tFilters(`amenity.${value}` as "amenity.wifi") : value,
@@ -256,6 +265,7 @@ export default async function CafeProfilePage({
           )}
         </div>
         <div className="absolute inset-0 bg-gradient-to-t from-[#1f1611]/90 via-[#1f1611]/30 to-transparent" />
+        <PhotoLabel url={imageUrl} className="absolute top-6 left-6 z-10" />
         <div className="h-full px-6 md:px-10 relative flex flex-col justify-end pb-8 md:pb-12">
           {isVerified && (
             <div className="absolute top-6 right-6">
@@ -283,6 +293,7 @@ export default async function CafeProfilePage({
       <main className="max-w-7xl mx-auto px-6 py-16 grid grid-cols-1 lg:grid-cols-[1fr_380px] gap-16">
         {/* Left Column */}
         <div className="space-y-16">
+          {!isVerified && <EntryNotice />}
           {/* About */}
           {cafe.description && (
             <section>
@@ -296,14 +307,16 @@ export default async function CafeProfilePage({
           {/* Gallery */}
           {galleryImages.length > 0 && (
             <section>
-              <h2 className="text-[clamp(1.75rem,3vw,2.5rem)] mb-6">{t("photos")}</h2>
+              <h2 className="text-[clamp(1.75rem,3vw,2.5rem)] mb-6">{DEMO_MODE ? tDemo("photos") : t("photos")}</h2>
               <ImageGallery images={galleryImages} name={cafe.name} />
             </section>
           )}
 
-          <div className="mb-8">
-            <AddPhotoButton entityType="CAFE" entityId={cafe.id} />
-          </div>
+          {!DEMO_MODE && (
+            <div className="mb-8">
+              <AddPhotoButton entityType="CAFE" entityId={cafe.id} />
+            </div>
+          )}
 
           {/* What they serve + Amenities */}
           {(cafe.serving.length > 0 || cafe.services.length > 0) && (
@@ -353,7 +366,9 @@ export default async function CafeProfilePage({
           )}
 
           {/* Reviews */}
-          <ReviewSection reviews={serializedReviews} averageRating={avgRating} cafeId={cafe.id} />
+          {(!DEMO_MODE || approvedReviews.length > 0) && (
+            <ReviewSection reviews={serializedReviews} averageRating={avgRating} cafeId={cafe.id} />
+          )}
 
           {/* Roasters we serve */}
           <section>
@@ -423,7 +438,7 @@ export default async function CafeProfilePage({
                     {t("visitWebsite")}
                   </CafeTrackedLink>
                 )}
-                <SaveCafeButton cafeId={cafe.id} />
+                {!DEMO_MODE && <SaveCafeButton cafeId={cafe.id} />}
               </div>
 
               {(cafe.instagram || cafe.phone) && (

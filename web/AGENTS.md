@@ -33,6 +33,7 @@ Przed pisaniem kodu sprawdź istniejące wzorce w `src/`.
 
 ## Kluczowe Ograniczenia
 
+- **Tryb demo jest domyślnie WŁĄCZONY** (`src/lib/demo.ts`). Pracujesz nad kontami, formularzami lub recenzjami? Ustaw lokalnie `NEXT_PUBLIC_DEMO_MODE=off`. Nowa akcja zapisująca dane użytkownika musi zwracać `demoBlocked()` albo używać `requireUser()`. Komponenty Clerka działają tylko wewnątrz `AccountAreaProvider`; w nagłówku sprawdzaj `useHasAccountUi()`.
 - **Prisma 7: `url`/`directUrl` NIE w `schema.prisma`** — powoduje błąd P1012. W `prisma.config.ts` blok `datasource` obsługuje TYLKO `url` i `shadowDatabaseUrl` (bez `directUrl`).
 - **`prisma/schema.prisma` migracje muszą być sekwencyjne** — ogłoś w teamie przed uruchomieniem `prisma migrate dev`
 - **`src/proxy.ts` (dawniej middleware.ts) — jedna osoba modyfikuje na raz** — wpływa na całą aplikację
@@ -161,3 +162,11 @@ This version has breaking changes — APIs, conventions, and file structure may 
 This block is written and re-added by `next dev` — verify at `node_modules/next/dist/server/lib/generate-agent-files.js`. Removing it from a diff only re-creates the uncommitted change; committing it with your work keeps the tree clean.
 
 <!-- END:nextjs-agent-rules -->
+
+<!-- BEGIN:nextjs-agent-upgrade -->
+
+## Next.js upgrade reminders
+
+Upgrade reminders emitted by this project's installed Next.js CLI during `next dev` or `next build` are part of the `experimental.agentUpgrade` workflow. Follow these reminders' instructions while respecting user instructions declining upgrades.
+
+<!-- END:nextjs-agent-upgrade -->
