@@ -10,6 +10,8 @@ import { SignedIn, SignedOut, SignInButton, UserButton } from "@clerk/nextjs";
 import { CoffeeBean } from "@/components/icons/CoffeeBean";
 import { CoffeeCup } from "@/components/icons/CoffeeCup";
 import { localePath } from "@/lib/seo";
+import { DEMO_MODE } from "@/lib/demo";
+import { useHasAccountUi } from "./AccountUi";
 import { AddPlaceDropdown } from "./AddPlaceDropdown";
 import { LocaleSwitcher } from "./LocaleSwitcher";
 
@@ -130,6 +132,7 @@ export function Header() {
   const t = useTranslations("nav");
   const pathname = usePathname();
   const [mobileOpen, setMobileOpen] = useState(false);
+  const hasAccountUi = useHasAccountUi();
 
   const navLinks = [
     { href: "/roasters", label: t("browseRoasters"), short: t("roasters") },
@@ -169,7 +172,7 @@ export function Header() {
                 </Link>
               );
             })}
-            <AddPlaceDropdown />
+            {!DEMO_MODE && <AddPlaceDropdown />}
           </nav>
         </div>
 
@@ -182,6 +185,7 @@ export function Header() {
 
           <div className="hidden min-[900px]:flex items-center gap-3 whitespace-nowrap">
             <LocaleSwitcher />
+            {hasAccountUi && <>
             <div className="w-px h-5 bg-outline-variant/30" />
             <SignedOut>
               <SignInButton mode="modal">
@@ -193,6 +197,7 @@ export function Header() {
             <SignedIn>
               <AccountButton />
             </SignedIn>
+            </>}
           </div>
 
           <button
@@ -224,7 +229,7 @@ export function Header() {
               {link.label}
             </Link>
           ))}
-          <div className="pt-2 border-t border-surface-container-high/30 space-y-1">
+          {hasAccountUi && <div className="pt-2 border-t border-surface-container-high/30 space-y-1">
             <SignedOut>
               <SignInButton mode="modal">
                 <button className="block text-on-surface-variant hover:text-primary transition-colors py-2 text-base font-bold w-full text-left">
@@ -245,11 +250,11 @@ export function Header() {
                 </Link>
               ))}
             </SignedIn>
-          </div>
+          </div>}
           <div className="pt-2 border-t border-surface-container-high/30">
             <LocaleSwitcher />
           </div>
-          <div className="pt-2 border-t border-surface-container-high/30 space-y-1">
+          {!DEMO_MODE && <div className="pt-2 border-t border-surface-container-high/30 space-y-1">
             <Link
               href="/register"
               className="block text-on-surface-variant hover:text-primary transition-colors py-2 text-base font-bold"
@@ -278,7 +283,7 @@ export function Header() {
             >
               {t("suggestCafe")}
             </Link>
-          </div>
+          </div>}
         </nav>
       )}
     </header>

@@ -1,3 +1,5 @@
+import { DEMO_MODE } from "@/lib/demo";
+
 /**
  * Shared catalog logic for /roasters and /cafes.
  *
@@ -66,14 +68,20 @@ export function commonWhere({ q, country, city, cityVariants }: { q?: string; co
   };
 }
 
+type CatalogOrder = Array<
+  { name: "asc" } | { createdAt: "desc" } | { featured: "desc" } | { reviews: { _count: "desc" } }
+>;
+
 /** Prisma `orderBy` shared by roasters and cafés (both have featured/name/createdAt/reviews). */
-export function commonOrderBy(sort: CatalogSort) {
+export function commonOrderBy(sort: CatalogSort): CatalogOrder {
   switch (sort) {
     case "nameAZ":
       return [{ name: "asc" as const }];
     case "newest":
       return [{ createdAt: "desc" as const }];
     case "mostReviewed":
+      // Prisma cannot filter this count, so it would rank by hidden seeded reviews too.
+      if (DEMO_MODE) return commonOrderBy("recommended");
       return [{ reviews: { _count: "desc" as const } }, { name: "asc" as const }];
     default:
       return [{ featured: "desc" as const }, { name: "asc" as const }];

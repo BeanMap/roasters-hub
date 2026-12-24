@@ -1,4 +1,5 @@
 import type { MetadataRoute } from "next";
+import { DEMO_MODE } from "@/lib/demo";
 import { getBaseUrl } from "@/lib/seo";
 
 export default function robots(): MetadataRoute.Robots {
@@ -12,6 +13,7 @@ export default function robots(): MetadataRoute.Robots {
       allow: "/",
       disallow: [...localized, "/sign-in", "/sign-up", "/api/"],
     },
-    sitemap: `${baseUrl}/sitemap.xml`,
+    // Demo pages stay crawlable so that search engines can see their "noindex".
+    ...(DEMO_MODE ? {} : { sitemap: `${baseUrl}/sitemap.xml` }),
   };
 }

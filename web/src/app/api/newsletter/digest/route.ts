@@ -1,4 +1,5 @@
 import { NextResponse } from "next/server";
+import { DEMO_MODE } from "@/lib/demo";
 import { sendNewsletterDigest } from "@/lib/email";
 
 /**
@@ -27,6 +28,8 @@ export async function POST(request: Request) {
   if (authHeader !== `Bearer ${cronSecret}`) {
     return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
   }
+
+  if (DEMO_MODE) return NextResponse.json({ ok: true, sent: 0, failed: 0, skipped: "demo" });
 
   const result = await sendNewsletterDigest();
 

@@ -1,7 +1,8 @@
 import { Link } from "@/i18n/navigation";
 import { useLocale, useTranslations } from "next-intl";
 import { countryLabel, originLabel } from "@/lib/countries";
-import { VerifiedBadge } from "./VerifiedBadge";
+import { PhotoLabel } from "@/components/shared/PhotoLabel";
+import { publicPhoto } from "@/lib/photos";
 import { CertificationBadge } from "./CertificationBadge";
 import { ImageWithFallback } from "./ImageWithFallback";
 import { cn } from "@/lib/utils";
@@ -27,9 +28,8 @@ interface RoasterCardProps {
 
 export function RoasterCard({ roaster, className }: RoasterCardProps) {
   const primaryImage = roaster.images[0];
-  const fallbackUrl = primaryImage?.url || roaster.coverImageUrl;
+  const fallbackUrl = publicPhoto(primaryImage?.url) ?? publicPhoto(roaster.coverImageUrl);
   const fallbackAlt = primaryImage?.alt || `${roaster.name} roastery`;
-  const isVerified = roaster.status === "VERIFIED";
   const t = useTranslations("filters");
   const locale = useLocale();
 
@@ -58,7 +58,7 @@ export function RoasterCard({ roaster, className }: RoasterCardProps) {
             {roaster.featured ? (
               <span className="label-mono whitespace-nowrap truncate rounded-full bg-[#f5efe6] text-[#1f1611] px-2.5 py-1">★ {t("featured")}</span>
             ) : <span />}
-            {isVerified && <VerifiedBadge size="sm" className="shadow-sm" />}
+            <PhotoLabel url={fallbackUrl} />
           </div>
         </div>
 

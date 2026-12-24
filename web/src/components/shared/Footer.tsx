@@ -3,9 +3,11 @@
 import { Link } from "@/i18n/navigation";
 import Image from "next/image";
 import { useTranslations } from "next-intl";
+import { DEMO_MODE } from "@/lib/demo";
 
 export function Footer() {
   const t = useTranslations("footer");
+  const tDemo = useTranslations("demo");
 
   return (
     <footer className="bg-footer-bg w-full pt-16 pb-6 text-inverse-on-surface/75 text-sm mt-auto overflow-hidden">
@@ -56,11 +58,11 @@ export function Footer() {
             {t("quickLinksTitle")}
           </h4>
           <ul className="space-y-4">
-            <li>
+            {!DEMO_MODE && <li>
               <Link className="text-inverse-on-surface/75 hover:text-inverse-primary transition-colors hover:translate-x-1 inline-block" href="/register">
                 {t("registerRoastery")}
               </Link>
-            </li>
+            </li>}
             <li>
               <Link className="text-inverse-on-surface/75 hover:text-inverse-primary transition-colors hover:translate-x-1 inline-block" href="/roasters">
                 {t("allRoasters")}
@@ -79,6 +81,15 @@ export function Footer() {
           </ul>
         </div>
 
+        {DEMO_MODE ? (
+          <div>
+            <h4 className="label-mono text-[#f2a77d] mb-4">{tDemo("footerTitle")}</h4>
+            <p className="mb-4">{tDemo("footerText")}</p>
+            <Link className="text-inverse-primary font-semibold hover:text-inverse-on-surface transition-colors" href="/impressum">
+              {tDemo("footerLink")}
+            </Link>
+          </div>
+        ) : (
         <div>
           <h4 className="label-mono text-[#f2a77d] mb-4">
             {t("joinUsTitle")}
@@ -118,6 +129,7 @@ export function Footer() {
             </Link>
           </div>
         </div>
+        )}
       </div>
 
       <div className="max-w-7xl mx-auto px-8 pt-4 border-t border-white/[0.07] flex flex-wrap items-center justify-between gap-3">

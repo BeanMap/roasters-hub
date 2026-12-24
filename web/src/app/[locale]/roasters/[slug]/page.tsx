@@ -20,6 +20,10 @@ import { SaveRoasterButton } from "@/components/roasters/SaveRoasterButton";
 import { LocalBusinessJsonLd, BreadcrumbJsonLd, ReviewJsonLd } from "@/components/shared/JsonLd";
 import { buildAlternates, buildCanonical, buildOgImage, buildOpenGraph, localePath, seoKeywords } from "@/lib/seo";
 import { db } from "@/lib/db";
+import { DEMO_MODE, PUBLIC_REVIEWS } from "@/lib/demo";
+import { publicPhoto } from "@/lib/photos";
+import { EntryNotice } from "@/components/shared/EntryNotice";
+import { PhotoLabel } from "@/components/shared/PhotoLabel";
 import type { Metadata } from "next";
 import { CARD_IMAGE } from "@/lib/card-image";
 
@@ -58,7 +62,7 @@ export async function generateMetadata({
     roaster.description ||
     t("roasterMetaDescription", { name: roaster.name, city: roaster.city, country: countryLabel(roaster.countryCode, locale, roaster.country) });
 
-  const ogImageUrl = roaster.images[0]?.url || roaster.coverImageUrl;
+  const ogImageUrl = publicPhoto(roaster.images[0]?.url) ?? publicPhoto(roaster.coverImageUrl);
 
   const ogImages = ogImageUrl
     ? [buildOgImage(ogImageUrl, roaster.name)]
@@ -95,6 +99,7 @@ export default async function RoasterProfilePage({
   const { slug, locale } = await params;
   setRequestLocale(locale);
   const t = await getTranslations({ locale, namespace: "profiles" });
+  const tDemo = await getTranslations({ locale, namespace: "demo" });
 
   const roaster = await db.roaster.findUnique({
     where: { slug },
@@ -129,11 +134,12 @@ export default async function RoasterProfilePage({
   } catch {
     // gallery not available — graceful fallback
   }
+  galleryImages = galleryImages.filter((image) => publicPhoto(image.url));
 
   let approvedReviews: { id: string; authorName: string; rating: number; comment: string | null; createdAt: Date }[] = [];
   try {
     approvedReviews = await db.review.findMany({
-      where: { roasterId: roaster.id, status: "APPROVED" },
+      where: { roasterId: roaster.id, ...PUBLIC_REVIEWS },
       orderBy: { createdAt: "desc" },
       take: 20,
     });
@@ -160,8 +166,9 @@ export default async function RoasterProfilePage({
 
   const flag = countryFlag(roaster.countryCode);
   const primaryImage = roaster.images[0];
-  const imageUrl = primaryImage?.url || roaster.coverImageUrl;
-  const isVerified = roaster.status === "VERIFIED";
+  const imageUrl = publicPhoto(primaryImage?.url) ?? publicPhoto(roaster.coverImageUrl);
+  // "Verified" means the owner confirmed the entry, not just that it is published.
+  const isVerified = !DEMO_MODE && roaster.ownerId !== null;
   const country = countryLabel(roaster.countryCode, locale, roaster.country);
   const instagram = roaster.instagram?.replace(/^@/, "");
   const hours = parseOpeningHours(roaster.openingHours);
@@ -239,6 +246,7 @@ export default async function RoasterProfilePage({
           )}
         </div>
         <div className="absolute inset-0 bg-gradient-to-t from-[#1f1611]/90 via-[#1f1611]/30 to-transparent" />
+        <PhotoLabel url={imageUrl} className="absolute top-6 left-6 z-10" />
         <div className="h-full px-6 md:px-10 relative flex flex-col justify-end pb-8 md:pb-12">
           {isVerified && (
             <div className="absolute top-6 right-6">
@@ -265,6 +273,7 @@ export default async function RoasterProfilePage({
       <main className="max-w-7xl mx-auto px-6 py-16 grid grid-cols-1 lg:grid-cols-[1fr_380px] gap-16">
         {/* Left Column */}
         <div className="space-y-16">
+          {!isVerified && <EntryNotice />}
           {/* About */}
           {roaster.description && (
             <section>
@@ -278,14 +287,16 @@ export default async function RoasterProfilePage({
           {/* Gallery */}
           {galleryImages.length > 0 && (
             <section>
-              <h2 className="text-[clamp(1.75rem,3vw,2.5rem)] mb-6">{t("photos")}</h2>
+              <h2 className="text-[clamp(1.75rem,3vw,2.5rem)] mb-6">{DEMO_MODE ? tDemo("photos") : t("photos")}</h2>
               <ImageGallery images={galleryImages} name={roaster.name} />
             </section>
           )}
 
-          <div className="mb-8">
-            <AddPhotoButton entityType="ROASTER" entityId={roaster.id} />
-          </div>
+          {!DEMO_MODE && (
+            <div className="mb-8">
+              <AddPhotoButton entityType="ROASTER" entityId={roaster.id} />
+            </div>
+          )}
 
           {roaster.lat !== null && roaster.lng !== null && (
             <PlaceLocation
@@ -333,7 +344,9 @@ export default async function RoasterProfilePage({
           )}
 
           {/* Reviews */}
-          <ReviewSection reviews={approvedReviews} averageRating={avgRating} roasterId={roaster.id} />
+          {(!DEMO_MODE || approvedReviews.length > 0) && (
+            <ReviewSection reviews={approvedReviews} averageRating={avgRating} roasterId={roaster.id} />
+          )}
 
           {/* Where to drink */}
           <section className="mt-16">
@@ -415,7 +428,7 @@ export default async function RoasterProfilePage({
                     {t("shopOnline")}
                   </TrackedLink>
                 )}
-                <SaveRoasterButton roasterId={roaster.id} />
+                {!DEMO_MODE && <SaveRoasterButton roasterId={roaster.id} />}
               </div>
 
               {roaster.instagram && (

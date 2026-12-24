@@ -4,6 +4,7 @@ import { useState, useMemo } from "react";
 import { useTranslations } from "next-intl";
 import { ReviewSortControls, type ReviewSort } from "@/components/shared/ReviewSortControls";
 import { ReviewList } from "@/components/shared/ReviewList";
+import { DEMO_MODE } from "@/lib/demo";
 import { ReviewForm } from "@/components/shared/ReviewForm";
 
 type Review = {
@@ -50,10 +51,10 @@ export function ReviewSection({
         )}
       </div>
       <ReviewList reviews={sortedReviews} averageRating={averageRating} />
-      <div className="mt-10 pt-8 border-t border-outline-variant/10">
+      {!DEMO_MODE && <div className="mt-10 pt-8 border-t border-outline-variant/10">
         <h4 className="text-lg font-medium mb-4">{t("leaveReview")}</h4>
         <ReviewForm roasterId={roasterId} cafeId={cafeId} />
-      </div>
+      </div>}
     </section>
   );
 }

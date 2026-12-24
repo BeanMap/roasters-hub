@@ -2,6 +2,8 @@ import { Suspense } from "react";
 import type { Metadata } from "next";
 import { setRequestLocale, getTranslations } from "next-intl/server";
 import { db } from "@/lib/db";
+import { PUBLIC_REVIEWS } from "@/lib/demo";
+import { publicPhoto } from "@/lib/photos";
 import { normalizeAmenities } from "@/lib/amenities";
 import { countryLabel } from "@/lib/countries";
 import { buildAlternates, buildOpenGraph, seoKeywords } from "@/lib/seo";
@@ -27,7 +29,7 @@ export async function generateMetadata({ params }: { params: Promise<{ locale: s
 export const revalidate = 3600;
 
 const LOCATED = { status: "VERIFIED" as const, lat: { not: null }, lng: { not: null } };
-const APPROVED_RATINGS = { where: { status: "APPROVED" as const }, select: { rating: true } };
+const APPROVED_RATINGS = { where: PUBLIC_REVIEWS, select: { rating: true } };
 
 const average = (reviews: { rating: number }[]) =>
   reviews.length ? reviews.reduce((sum, r) => sum + r.rating, 0) / reviews.length : null;
@@ -66,19 +68,19 @@ export default async function MapPage({ params }: { params: Promise<{ locale: st
     ...roasters.map((r) => ({
       ...common(r),
       type: "roaster" as const,
-      image: r.images[0]?.url ?? r.coverImageUrl,
+      image: publicPhoto(r.images[0]?.url) ?? publicPhoto(r.coverImageUrl),
       tags: r.certifications,
     })),
     ...cafes.map((c) => ({
       ...common(c),
       type: "cafe" as const,
-      image: c.coverImageUrl ?? c.logoUrl,
+      image: publicPhoto(c.coverImageUrl) ?? publicPhoto(c.logoUrl),
       tags: normalizeAmenities(c.services),
     })),
   ];
 
   return (
-    <div className="h-dvh flex flex-col">
+    <div className="full-height-page flex-1 min-h-0 flex flex-col">
       <Header />
       <h1 className="sr-only">{t("title")}</h1>
       {/* MapContent reads ?lat=&lng=&zoom= (deep links from profiles). */}

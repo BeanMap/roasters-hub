@@ -2,6 +2,9 @@
  * Seed reviews — ~40 recenzji dla palarni i kawiarni.
  * Mix APPROVED/PENDING/REJECTED, rating 2-5, komentarze PL/EN.
  *
+ * Zmyślone opinie, wyłącznie do lokalnego developmentu. Nigdy nie uruchamiaj na
+ * produkcji: strona i tak ich nie pokaże (PUBLIC_REVIEWS w src/lib/demo.ts).
+ *
  * Usage: npx tsx --env-file=.env.local prisma/seed_reviews.ts
  */
 import { createScriptClient } from "./script-client";

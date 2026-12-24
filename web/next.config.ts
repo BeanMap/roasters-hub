@@ -16,6 +16,11 @@ const nextConfig: NextConfig = {
       { source: `/cafes/country/:country/city/${from}`, destination: `/cafes/country/:country/city/${to}`, permanent: true },
     ]);
   },
+  // Demo (src/lib/demo.ts): keep every response, including the password page, out of search engines.
+  async headers() {
+    if (process.env.NEXT_PUBLIC_DEMO_MODE === "off") return [];
+    return [{ source: "/:path*", headers: [{ key: "X-Robots-Tag", value: "noindex, nofollow" }] }];
+  },
   // Build uses Turbopack (default for Next.js 16)
   images: {
     formats: ["image/avif", "image/webp"],

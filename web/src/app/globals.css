@@ -295,3 +295,8 @@
   outline-offset: 2px;
   border-radius: 9999px;
 }
+
+/* Pages that fill the screen (map): the demo banner above must not push them past the fold. */
+body:has(.full-height-page) {
+  height: 100dvh;
+}

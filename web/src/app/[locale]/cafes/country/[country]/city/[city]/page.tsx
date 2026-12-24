@@ -5,6 +5,7 @@ import { Footer } from "@/components/shared/Footer";
 import { CafeCard } from "@/components/cafes/CafeCard";
 import { ItemListJsonLd } from "@/components/shared/JsonLd";
 import { db } from "@/lib/db";
+import { PUBLIC_REVIEWS } from "@/lib/demo";
 import { countryLabel } from "@/lib/countries";
 import { buildAlternates, buildOpenGraph, buildCanonical, localePath, seoKeywords } from "@/lib/seo";
 import type { Metadata } from "next";
@@ -148,7 +149,7 @@ export default async function CafeCityPage({
   const ratingAggs = cafeIds.length > 0
     ? await db.review.groupBy({
         by: ["cafeId"],
-        where: { cafeId: { in: cafeIds }, status: "APPROVED" },
+        where: { cafeId: { in: cafeIds }, ...PUBLIC_REVIEWS },
         _avg: { rating: true },
       })
     : [];

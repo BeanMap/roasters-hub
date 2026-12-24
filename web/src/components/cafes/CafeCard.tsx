@@ -1,7 +1,8 @@
 import { Link } from "@/i18n/navigation";
 import { useLocale, useTranslations } from "next-intl";
 import { countryLabel } from "@/lib/countries";
-import { VerifiedBadge } from "@/components/roasters/VerifiedBadge";
+import { PhotoLabel } from "@/components/shared/PhotoLabel";
+import { publicPhoto } from "@/lib/photos";
 import { ImageWithFallback } from "@/components/roasters/ImageWithFallback";
 import { ImagePlaceholder } from "@/components/shared/ImagePlaceholder";
 
@@ -22,15 +23,15 @@ type CafeCardProps = {
 export function CafeCard({ cafe }: { cafe: CafeCardProps }) {
   const t = useTranslations("filters");
   const locale = useLocale();
-  const isVerified = cafe.status === "VERIFIED";
+  const photo = publicPhoto(cafe.coverImageUrl);
 
   return (
     <Link href={`/cafes/${cafe.slug}`} className="group block rounded-2xl focus-visible:outline-offset-4">
       <article className="h-full flex flex-col">
         <div className="relative aspect-[4/3] overflow-hidden rounded-2xl bg-[#2a1f19] transition-shadow duration-300 group-hover:shadow-[var(--shadow-card-hover)]">
-          {cafe.coverImageUrl ? (
+          {photo ? (
             <ImageWithFallback
-              src={cafe.coverImageUrl}
+              src={photo}
               alt={cafe.name}
               fill
               className="object-cover transition-transform duration-700 ease-out group-hover:scale-[1.04]"
@@ -39,11 +40,7 @@ export function CafeCard({ cafe }: { cafe: CafeCardProps }) {
           ) : (
             <ImagePlaceholder label={cafe.name} />
           )}
-          {isVerified && (
-            <div className="absolute right-3 bottom-3">
-              <VerifiedBadge size="sm" className="shadow-sm" />
-            </div>
-          )}
+          <PhotoLabel url={photo} className="absolute right-3 bottom-3" />
         </div>
         <div className="pt-4 flex-1 flex flex-col">
           <p className="label-mono text-outline truncate">

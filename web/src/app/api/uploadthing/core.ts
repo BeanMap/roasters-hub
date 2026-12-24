@@ -4,11 +4,17 @@ import { UploadThingError } from "uploadthing/server";
 import { auth } from "@clerk/nextjs/server";
 import { revalidateLocalized } from "@/lib/revalidate-localized";
 import { db } from "@/lib/db";
-import { ensureUserProfile, requireAdmin } from "@/lib/auth";
+import { ensureUserProfile, requireAdmin, requireWritable } from "@/lib/auth";
 import { getImageLimits } from "@/lib/image-limits";
 import { revalidateEntity } from "@/lib/revalidation";
 
 const f = createUploadthing();
+
+async function assertUploadsOpen() {
+  await requireWritable().catch((error: Error) => {
+    throw new UploadThingError(error.message);
+  });
+}
 
 export const ourFileRouter = {
   roasterImage: f({
@@ -17,6 +23,7 @@ export const ourFileRouter = {
     .middleware(async ({ req }) => {
       const { userId } = await auth();
       if (!userId) throw new UploadThingError("Unauthorized");
+      await assertUploadsOpen();
 
       const roasterId = req.headers.get("x-roaster-id");
       if (!roasterId) throw new UploadThingError("Missing roasterId");
@@ -50,6 +57,7 @@ export const ourFileRouter = {
     .middleware(async ({ req }) => {
       const { userId } = await auth();
       if (!userId) throw new UploadThingError("Unauthorized");
+      await assertUploadsOpen();
 
       const cafeId = req.headers.get("x-cafe-id");
       if (!cafeId) throw new UploadThingError("Missing cafeId");
@@ -124,6 +132,7 @@ export const ourFileRouter = {
     .middleware(async ({ input }) => {
       const { userId } = await auth();
       if (!userId) throw new UploadThingError("Unauthorized");
+      await assertUploadsOpen();
       await ensureUserProfile(userId);
       const limits = await getImageLimits(input.entityType, input.entityId, userId);
       if (limits.total >= limits.maxTotal || limits.userTotal >= limits.maxPerUser) {

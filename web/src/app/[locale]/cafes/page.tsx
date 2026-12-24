@@ -13,6 +13,7 @@ import { CAFE_SERVICES } from "@/constants/cafe-services";
 import { CAFE_STYLE_TO_SERVING, commonOrderBy, commonWhere, listParam, parseCatalogParams, buildLocations, cityVariantsFor } from "@/lib/catalog";
 import { ItemListJsonLd } from "@/components/shared/JsonLd";
 import { db } from "@/lib/db";
+import { DEMO_MODE, PUBLIC_REVIEWS } from "@/lib/demo";
 import { getCafeLocationRows } from "@/lib/catalog-data";
 import { buildAlternates, buildOpenGraph, buildCanonical, seoKeywords } from "@/lib/seo";
 import { Pagination } from "@/components/shared/Pagination";
@@ -141,7 +142,7 @@ export default async function CafesPage({
   const ratingAggs = cafeIds.length > 0
     ? await db.review.groupBy({
         by: ["cafeId"],
-        where: { cafeId: { in: cafeIds }, status: "APPROVED" },
+        where: { cafeId: { in: cafeIds }, ...PUBLIC_REVIEWS },
         _avg: { rating: true },
       })
     : [];
@@ -217,7 +218,7 @@ export default async function CafesPage({
         </div>
 
         {/* Suggest banner */}
-        <div className="mt-12 rounded-xl border border-outline-variant/30 bg-primary-fixed/30 p-6 text-center">
+        {!DEMO_MODE && <div className="mt-12 rounded-xl border border-outline-variant/30 bg-primary-fixed/30 p-6 text-center">
           <p className="mb-2 text-on-surface-variant">{t("suggestBannerText")}</p>
           <Link
             href="/register/cafe"
@@ -225,7 +226,7 @@ export default async function CafesPage({
           >
             {t("suggestBannerCta")} →
           </Link>
-        </div>
+        </div>}
       </main>
       <Footer />
     </>
